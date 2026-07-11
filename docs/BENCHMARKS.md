@@ -120,6 +120,24 @@ quit — verified the app returns to 16 MB idle once closed.
 (per-flow ConnectionDetail: transport, ports, bytes, rate), `HostResolver`
 (async reverse DNS, LRU, negatives cached).
 
-## M2 — Full dashboard window + history
+## v0.2.0-beta — Connections + History + packaging (2026-07-11)
 
-_In progress (M2.5+)._
+Release build. Full dashboard: Overview, Applications, Connections
+(live TCP-state via public libproc), History (24h Swift Chart + today).
+
+| State | Footprint | CPU | Note |
+|---|---|---|---|
+| Idle (dashboard closed) | **16 MB** | **0.44%** | within budget (90 s window; shorter windows read ±0.1% from noise) |
+| Dashboard open (active) | ~90 MB | ~1.4% | rich native window; stable, no leak |
+
+- **Memory card verified**: `SelfStats.ri_phys_footprint` matched the
+  `footprint` tool exactly (30.6 MB vs 31 MB for a controlled test process).
+- Deprecated `init(cString:)` fixed; clean Release build, 44 tests.
+- Ships as an ad-hoc-signed DMG (`Scripts/make-dmg.sh`); not notarized
+  (Gatekeeper right-click-Open on first launch).
+
+## M2 (remainder) / M3
+
+_Deferred to post-beta, after real-world usage: 7-day/30-day analytics,
+export, reverse-DNS domains/services, WHOIS/ASN/country, notifications,
+blocking._
