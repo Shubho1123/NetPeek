@@ -89,6 +89,9 @@ final class AppModel {
             if isDropdownOpen { Task { await tick() } }  // populate immediately
         }
     }
+    /// The currently-selected dashboard section (drives extra enrichment).
+    var dashboardSection: DashboardSection?
+
     /// Set by the dashboard window when it needs live per-process data.
     var isDashboardLive = false {
         didSet {
@@ -174,6 +177,11 @@ final class AppModel {
                     updateLiveApps(snapshot)
                     liveConnections = await monitor.connections()
                     resolveVisibleHosts()
+                    // TCP state (via public libproc) is only shown on the
+                    // Connections page — enrich just there to save work.
+                    if dashboardSection == .connections {
+                        await enrichConnectionsWithState()
+                    }
                 }
                 buffer(snapshot.interfaceDeltas)
                 await flushHistory(apps: appSamples(from: snapshot))
@@ -258,6 +266,30 @@ final class AppModel {
                 totalRxBytes: entry.cumRx, totalTxBytes: entry.cumTx,
                 lastActivity: entry.lastActivity)
         }
+    }
+
+    /// Fill in TCP state for the current connections by correlating with
+    /// libproc socket info (public, reliable). Runs off the main actor.
+    private func enrichConnectionsWithState() async {
+        let connections = liveConnections
+        let stateByID: [UInt64: String] = await Task.detached {
+            var map: [UInt64: String] = [:]
+            for (pid, group) in Dictionary(grouping: connections, by: \.pid) {
+                guard let sockets = try? ConnectionEnumerator.connections(for: pid) else { continue }
+                for connection in group where connection.transport == .tcp {
+                    if let match = sockets.first(where: {
+                        $0.transport == .tcp
+                            && $0.localPort == connection.localPort
+                            && $0.remotePort == connection.remotePort
+                    }), let raw = match.tcpState, let name = ConnectionEnumerator.tcpStateName(raw) {
+                        map[connection.id] = name
+                    }
+                }
+            }
+            return map
+        }.value
+        guard !stateByID.isEmpty else { return }
+        liveConnections = liveConnections.map { $0.enriched(tcpState: stateByID[$0.id]) }
     }
 
     /// Kick off reverse-DNS for connection peers not yet attempted. Each IP is

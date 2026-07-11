@@ -10,6 +10,26 @@ import CNetPeek
 /// ntstat flow layer; never polled in bulk (CPU budget, design §7).
 public enum ConnectionEnumerator {
 
+    /// Human-readable name for a TCP state value (TSI_S_* / TCPS_*, which
+    /// share the same 0–10 ordering). Public API, reliable — used to enrich
+    /// ntstat connections with state for the inspector.
+    public static func tcpStateName(_ raw: Int32) -> String? {
+        switch raw {
+        case 0: "Closed"
+        case 1: "Listen"
+        case 2: "SYN Sent"
+        case 3: "SYN Received"
+        case 4: "Established"
+        case 5: "Close Wait"
+        case 6: "FIN Wait 1"
+        case 7: "Closing"
+        case 8: "Last ACK"
+        case 9: "FIN Wait 2"
+        case 10: "Time Wait"
+        default: nil
+        }
+    }
+
     public static func connections(for pid: pid_t) throws -> [ConnectionInfo] {
         let fdInfoStride = MemoryLayout<proc_fdinfo>.stride
         let sizeNeeded = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)

@@ -29,6 +29,8 @@
 		1F0000000000000000000212 /* DashboardPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000112 /* DashboardPlaceholderView.swift */; };
 		1F0000000000000000000213 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000113 /* DashboardView.swift */; };
 		1F0000000000000000000214 /* ApplicationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000114 /* ApplicationsView.swift */; };
+		1F0000000000000000000215 /* ConnectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000115 /* ConnectionsView.swift */; };
+		1F0000000000000000000216 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000116 /* HistoryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -55,6 +57,8 @@
 		1F0000000000000000000112 /* DashboardPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardPlaceholderView.swift; sourceTree = "<group>"; };
 		1F0000000000000000000113 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		1F0000000000000000000114 /* ApplicationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationsView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000115 /* ConnectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionsView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000116 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +112,8 @@
 				1F0000000000000000000112 /* DashboardPlaceholderView.swift */,
 				1F0000000000000000000113 /* DashboardView.swift */,
 				1F0000000000000000000114 /* ApplicationsView.swift */,
+				1F0000000000000000000115 /* ConnectionsView.swift */,
+				1F0000000000000000000116 /* HistoryView.swift */,
 				1F0000000000000000000013 /* Assets.xcassets */,
 				1F0000000000000000000015 /* NetPeek.entitlements */,
 			);
@@ -209,6 +215,8 @@
 				1F0000000000000000000212 /* DashboardPlaceholderView.swift in Sources */,
 				1F0000000000000000000213 /* DashboardView.swift in Sources */,
 				1F0000000000000000000214 /* ApplicationsView.swift in Sources */,
+				1F0000000000000000000215 /* ConnectionsView.swift in Sources */,
+				1F0000000000000000000216 /* HistoryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -280,7 +288,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.netpeek.NetPeek;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -308,7 +316,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.netpeek.NetPeek;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

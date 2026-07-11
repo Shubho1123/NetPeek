@@ -25,8 +25,9 @@ struct DashboardView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 1000, minHeight: 640)
-        .onAppear { model.isDashboardLive = true; DashboardWindow.didOpen() }
-        .onDisappear { model.isDashboardLive = false; DashboardWindow.didClose() }
+        .onAppear { model.isDashboardLive = true; model.dashboardSection = selection; DashboardWindow.didOpen() }
+        .onDisappear { model.isDashboardLive = false; model.dashboardSection = nil; DashboardWindow.didClose() }
+        .onChange(of: selection) { _, newValue in model.dashboardSection = newValue }
     }
 
     @ViewBuilder
@@ -37,11 +38,9 @@ struct DashboardView: View {
         case .applications:
             ApplicationsView(model: model)
         case .connections:
-            DashboardPlaceholderView(section: .connections,
-                message: "A live connection inspector — host, IP, port, protocol, state, and per-connection throughput. Arriving next.")
+            ConnectionsView(model: model)
         case .history:
-            DashboardPlaceholderView(section: .history,
-                message: "Interactive 24-hour, 7-day, and 30-day usage charts with hover and zoom. Arriving next.")
+            HistoryView(model: model)
         case .settings:
             SettingsForm(settings: model.settings)
         }

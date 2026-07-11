@@ -1,4 +1,5 @@
 import Darwin
+import Foundation
 
 /// Orchestrates live network sampling: owns the ntstat client and the
 /// per-tick request/response protocol, and produces `NetworkSnapshot`s.
@@ -30,6 +31,7 @@ public actor FlowMonitor {
     private var pendingDescriptors: Set<UInt64> = []
     private var previousCounts: [UInt64: FlowAggregator.CountSample] = [:]
     private var transports: [UInt64: TransportProtocol] = [:]
+    private var firstSeen: [UInt64: Date] = [:]
     private var latestConnections: [ConnectionDetail] = []
     private var lastFullSampleTime: ContinuousClock.Instant?
     private var started = false
@@ -67,6 +69,7 @@ public actor FlowMonitor {
         pendingDescriptors.removeAll()
         previousCounts.removeAll()
         transports.removeAll()
+        firstSeen.removeAll()
         latestConnections.removeAll()
         lastFullSampleTime = nil
     }
@@ -145,6 +148,7 @@ public actor FlowMonitor {
         lastFullSampleTime = now
         pruneDescriptors(liveSources: currentCounts.keys)
         transports = transports.filter { currentCounts[$0.key] != nil }
+        firstSeen = firstSeen.filter { currentCounts[$0.key] != nil }
 
         return NetworkSnapshot(
             timestamp: now,
@@ -164,9 +168,12 @@ public actor FlowMonitor {
     ) -> [ConnectionDetail] {
         var result: [ConnectionDetail] = []
         result.reserveCapacity(current.count)
+        let now = Date()
         for (srcRef, counts) in current {
             guard let descriptor = descriptors[srcRef],
                   let remote = descriptor.remoteAddress else { continue }
+            let opened = firstSeen[srcRef] ?? now
+            if firstSeen[srcRef] == nil { firstSeen[srcRef] = opened }
             var rxRate = 0.0
             var txRate = 0.0
             if let elapsed, elapsed > 0, let before = previousCounts[srcRef] {
@@ -185,7 +192,8 @@ public actor FlowMonitor {
                 rxBytes: counts.rx,
                 txBytes: counts.tx,
                 rxRate: rxRate,
-                txRate: txRate))
+                txRate: txRate,
+                openedAt: opened))
         }
         return result
     }

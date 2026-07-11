@@ -1,4 +1,5 @@
 import Darwin
+import Foundation
 
 /// Live network usage for one remote host (a peer IP now; reverse-DNS
 /// hostnames arrive in M2.5, a service catalog and DB-backed host history
@@ -54,11 +55,14 @@ public struct ConnectionDetail: Identifiable, Sendable, Hashable {
     /// Bytes/sec over the sampling interval.
     public let rxRate: Double
     public let txRate: Double
+    /// When the flow was first observed (for duration). nil if unknown.
+    public let openedAt: Date?
     /// Reserved for future geo/ASN enrichment (nullable).
     public let country: String?
     public let asn: String?
 
     public var totalRate: Double { rxRate + txRate }
+    public var totalBytes: UInt64 { rxBytes &+ txBytes }
     public var displayHost: String { remoteHostname ?? remoteAddress }
 
     public init(
@@ -66,7 +70,7 @@ public struct ConnectionDetail: Identifiable, Sendable, Hashable {
         localPort: UInt16, remoteAddress: String, remotePort: UInt16,
         remoteHostname: String? = nil, tcpState: String? = nil,
         rxBytes: UInt64, txBytes: UInt64, rxRate: Double, txRate: Double,
-        country: String? = nil, asn: String? = nil
+        openedAt: Date? = nil, country: String? = nil, asn: String? = nil
     ) {
         self.id = id
         self.pid = pid
@@ -80,8 +84,20 @@ public struct ConnectionDetail: Identifiable, Sendable, Hashable {
         self.txBytes = txBytes
         self.rxRate = rxRate
         self.txRate = txRate
+        self.openedAt = openedAt
         self.country = country
         self.asn = asn
+    }
+
+    /// A copy with the TCP state and/or resolved hostname filled in.
+    public func enriched(tcpState: String? = nil, remoteHostname: String? = nil) -> ConnectionDetail {
+        ConnectionDetail(
+            id: id, pid: pid, transport: transport, localPort: localPort,
+            remoteAddress: remoteAddress, remotePort: remotePort,
+            remoteHostname: remoteHostname ?? self.remoteHostname,
+            tcpState: tcpState ?? self.tcpState,
+            rxBytes: rxBytes, txBytes: txBytes, rxRate: rxRate, txRate: txRate,
+            openedAt: openedAt, country: country, asn: asn)
     }
 }
 
