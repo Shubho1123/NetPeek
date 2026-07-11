@@ -11,7 +11,12 @@ let package = Package(
         // C shim: libproc / sysctl / kernel-control headers Swift can't
         // import directly, plus self-defined ntstat wire structs (§3.2).
         .target(name: "CNetPeek"),
-        .target(name: "NetPeekCore", dependencies: ["CNetPeek"]),
+        .target(
+            name: "NetPeekCore",
+            dependencies: ["CNetPeek"],
+            // OS-provided SQLite (import SQLite3); no third-party wrapper.
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
         .testTarget(name: "NetPeekCoreTests", dependencies: ["NetPeekCore"]),
     ]
 )
