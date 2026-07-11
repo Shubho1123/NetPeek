@@ -125,7 +125,7 @@ struct DropdownView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
             Spacer()
-            Button("Quit") { NSApplication.shared.terminate(nil) }
+            Button("Quit") { model.quit() }
                 .buttonStyle(.borderless)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)

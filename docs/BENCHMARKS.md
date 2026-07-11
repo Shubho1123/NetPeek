@@ -81,6 +81,25 @@ guarded so a quiet app does no menu bar redraws. Also added per-host
 attribution (remote IPs parsed from the ntstat descriptor, offset 168) —
 prepares M3's domain/service layer. 31 NetPeekCore tests pass.
 
+## M2.1 / M2.2 — History storage + always-on recording (2026-07-11)
+
+Release build, idle (no window), same machine. Adds SQLite history
+(`HistoryStore`) and continuous recording (`HistoryRecorder` + a 10 s
+always-on per-app sampling cadence, interface deltas every tick).
+
+| Metric | Budget | M2.2 (Release) | Note |
+|---|---|---|---|
+| Physical footprint | < 20 MB | **16 MB** | unchanged from M1.5 |
+| Idle CPU | < 0.5% | **0.40%** | +0.04 vs M1.5 — the approved always-on per-app history loop (0.16 CPU-s / 40 s) |
+| Wakeups | minimal | 1 Hz | history piggybacks the menu bar loop (every 10th tick); no extra timers |
+
+Accuracy: interface (system) history is exact — verified against a real
+download (104 MB recorded vs ~100 MB transferred). Per-app history is
+best-effort: a flow that lives entirely within one 10 s idle interval (a
+short burst) can be missed, since a delta needs the flow present in two
+consecutive samples; long-lived flows (streaming, downloads, syncing —
+the common case) are captured. System totals stay exact regardless.
+
 ## M2 — Full dashboard window + history
 
-_Pending._
+_In progress (M2.3+)._

@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import NetPeekCore
 
 /// Resolves a pid to a user-facing display name and icon, cached.
 ///
@@ -17,6 +18,9 @@ final class ProcessInfoResolver {
     struct Resolved {
         let displayName: String
         let icon: NSImage?
+        /// Executable path — the stable identity for history. nil if unknown.
+        let executable: String?
+        let bundleID: String?
     }
 
     private var cache: [pid_t: Resolved] = [:]
@@ -26,15 +30,31 @@ final class ProcessInfoResolver {
 
         let resolved: Resolved
         if pid == 0 {
-            resolved = Resolved(displayName: "System & other", icon: nil)
+            resolved = Resolved(displayName: "System & other", icon: nil,
+                                executable: nil, bundleID: nil)
         } else if let app = NSRunningApplication(processIdentifier: pid) {
             let name = app.localizedName ?? nonEmpty(fallbackName) ?? procName(pid) ?? "PID \(pid)"
-            resolved = Resolved(displayName: name, icon: app.icon)
+            resolved = Resolved(
+                displayName: name, icon: app.icon,
+                executable: app.executableURL?.path ?? executablePath(pid),
+                bundleID: app.bundleIdentifier)
         } else {
             resolved = resolveFromExecutable(pid: pid, fallbackName: fallbackName)
         }
         cache[pid] = resolved
         return resolved
+    }
+
+    /// A stable `AppIdentity` for history, or nil for unattributed traffic
+    /// (pid 0) or when no executable path can be determined.
+    func identity(pid: pid_t, fallbackName: String) -> AppIdentity? {
+        guard pid != 0 else { return nil }
+        let resolved = resolve(pid: pid, fallbackName: fallbackName)
+        guard let executable = resolved.executable else { return nil }
+        return AppIdentity(
+            executable: executable,
+            bundleID: resolved.bundleID,
+            displayName: resolved.displayName)
     }
 
     /// Drop cache entries for pids no longer active, keeping it bounded.
@@ -55,7 +75,7 @@ final class ProcessInfoResolver {
             ?? procName(pid)
             ?? path.map { ($0 as NSString).lastPathComponent }
             ?? "PID \(pid)"
-        return Resolved(displayName: name, icon: icon)
+        return Resolved(displayName: name, icon: icon, executable: path, bundleID: nil)
     }
 
     /// The `.app` directory containing an executable, e.g.

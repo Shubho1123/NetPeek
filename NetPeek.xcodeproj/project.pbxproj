@@ -21,6 +21,7 @@
 		1F000000000000000000020A /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010A /* Settings.swift */; };
 		1F000000000000000000020B /* SelfStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010B /* SelfStats.swift */; };
 		1F000000000000000000020C /* PreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010C /* PreferencesView.swift */; };
+		1F000000000000000000020D /* HistoryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010D /* HistoryController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,6 +40,7 @@
 		1F000000000000000000010A /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		1F000000000000000000010B /* SelfStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfStats.swift; sourceTree = "<group>"; };
 		1F000000000000000000010C /* PreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesView.swift; sourceTree = "<group>"; };
+		1F000000000000000000010D /* HistoryController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -84,6 +86,7 @@
 				1F000000000000000000010A /* Settings.swift */,
 				1F000000000000000000010B /* SelfStats.swift */,
 				1F000000000000000000010C /* PreferencesView.swift */,
+				1F000000000000000000010D /* HistoryController.swift */,
 				1F0000000000000000000013 /* Assets.xcassets */,
 				1F0000000000000000000015 /* NetPeek.entitlements */,
 			);
@@ -177,6 +180,7 @@
 				1F000000000000000000020A /* Settings.swift in Sources */,
 				1F000000000000000000020B /* SelfStats.swift in Sources */,
 				1F000000000000000000020C /* PreferencesView.swift in Sources */,
+				1F000000000000000000020D /* HistoryController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

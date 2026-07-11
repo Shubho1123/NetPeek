@@ -87,6 +87,8 @@ public enum FlowAggregator {
                 name: acc.name,
                 rxRate: Double(acc.rxBytes) / elapsed,
                 txRate: Double(acc.txBytes) / elapsed,
+                rxBytes: acc.rxBytes,
+                txBytes: acc.txBytes,
                 flowCount: acc.flowCount,
                 hosts: hosts)
         }

@@ -33,6 +33,10 @@ public struct ProcessUsage: Identifiable, Sendable, Hashable {
     /// Bytes per second, averaged over the sampling interval.
     public let rxRate: Double
     public let txRate: Double
+    /// Raw bytes transferred during the sampling interval (the deltas the
+    /// rates are derived from) — used to accrue history without re-deriving.
+    public let rxBytes: UInt64
+    public let txBytes: UInt64
     /// Number of active flows contributing to this process.
     public let flowCount: Int
     /// Per-remote-host breakdown, sorted by total rate descending.
@@ -42,12 +46,15 @@ public struct ProcessUsage: Identifiable, Sendable, Hashable {
 
     public init(
         pid: pid_t, name: String, rxRate: Double, txRate: Double,
+        rxBytes: UInt64 = 0, txBytes: UInt64 = 0,
         flowCount: Int, hosts: [HostUsage] = []
     ) {
         self.pid = pid
         self.name = name
         self.rxRate = rxRate
         self.txRate = txRate
+        self.rxBytes = rxBytes
+        self.txBytes = txBytes
         self.flowCount = flowCount
         self.hosts = hosts
     }
@@ -62,17 +69,21 @@ public struct NetworkSnapshot: Sendable {
     public let systemTxRate: Double
     /// Per-process usage, sorted by total rate descending.
     public let processes: [ProcessUsage]
+    /// Per-interface byte deltas this interval (non-loopback) — for history.
+    public let interfaceDeltas: [InterfaceUsageSample]
 
     public init(
         timestamp: ContinuousClock.Instant,
         systemRxRate: Double,
         systemTxRate: Double,
-        processes: [ProcessUsage]
+        processes: [ProcessUsage],
+        interfaceDeltas: [InterfaceUsageSample] = []
     ) {
         self.timestamp = timestamp
         self.systemRxRate = systemRxRate
         self.systemTxRate = systemTxRate
         self.processes = processes
+        self.interfaceDeltas = interfaceDeltas
     }
 
     public static func empty(at timestamp: ContinuousClock.Instant) -> NetworkSnapshot {

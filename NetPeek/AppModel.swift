@@ -2,13 +2,15 @@ import AppKit
 import Observation
 import NetPeekCore
 
-/// Drives the UI: owns the `FlowMonitor`, runs the sampling loop, and
-/// publishes glanceable state to the menu bar and dropdown.
+/// Drives the UI and history recording: owns the `FlowMonitor` and the
+/// `HistoryController`, runs one always-on sampling loop, and publishes
+/// glanceable state to the menu bar and dropdown.
 ///
-/// Budget-aware (design §7): while the dropdown is closed only the cheap
-/// system-wide rate is sampled (one `sysctl`); the full per-process
-/// enumeration runs only while the dropdown is open. The loop uses
-/// `Task.sleep`, so there are no RunLoop timers and no work between ticks.
+/// Cadence (design §5): the menu bar rate + per-interface history accrue on
+/// every tick (cheap `sysctl`). The per-process path runs every tick while a
+/// detailed view is visible (live UI), otherwise every ~10 s (history only) —
+/// so per-app history accrues even with no window open, without paying the
+/// full cost at idle. Each delta-tracker advances exactly once per tick.
 @MainActor
 @Observable
 final class AppModel {
@@ -44,6 +46,7 @@ final class AppModel {
     private(set) var statusMessage: String?
 
     let settings: Settings
+    let historyController: HistoryController
 
     /// Set by the dropdown's appear/disappear; switches sampling depth.
     var isDropdownOpen = false {
@@ -52,20 +55,33 @@ final class AppModel {
             if isDropdownOpen { Task { await tick() } }  // populate immediately
         }
     }
+    /// Set by the dashboard window when it needs live per-process data.
+    var isDashboardLive = false
+
+    private var needsLiveDetail: Bool { isDropdownOpen || isDashboardLive }
 
     private let monitor = FlowMonitor()
     private let resolver = ProcessInfoResolver()
     private let historyLimit = 60
     private let topProcessLimit = 8
+    private let historyInterval: Double = 10   // idle per-app sampling cadence
+    private let flushInterval: Double = 30      // durability flush cadence
     private var samplingTask: Task<Void, Never>?
 
+    private let clock = ContinuousClock()
+    private var lastAppSampleTime: ContinuousClock.Instant?
+    private var lastFlushTime: ContinuousClock.Instant?
+    // Interface deltas accrue here each tick and are handed to the recorder
+    // only on the app-sample cadence, so the idle path avoids a per-second
+    // actor hop (minute-bucket totals are unaffected).
+    private var pendingInterface: [String: (rx: UInt64, tx: UInt64)] = [:]
     // Self-CPU derivation state.
     private var lastCPUNanoseconds: UInt64?
     private var lastCPUSampleTime: ContinuousClock.Instant?
-    private let clock = ContinuousClock()
 
     init(settings: Settings) {
         self.settings = settings
+        self.historyController = HistoryController(settings: settings)
     }
 
     // MARK: - Lifecycle
@@ -74,6 +90,7 @@ final class AppModel {
         guard samplingTask == nil else { return }
         samplingTask = Task { [weak self] in
             guard let self else { return }
+            await self.historyController.start()
             do {
                 try await self.monitor.start()
             } catch {
@@ -83,8 +100,7 @@ final class AppModel {
             self.statusMessage = nil
             while !Task.isCancelled {
                 await self.tick()
-                let seconds = self.settings.updateInterval
-                try? await Task.sleep(for: .seconds(seconds))
+                try? await Task.sleep(for: .seconds(self.settings.updateInterval))
             }
         }
     }
@@ -95,26 +111,79 @@ final class AppModel {
         Task { await monitor.stop() }
     }
 
+    /// Flush history, then terminate.
+    func quit() {
+        Task {
+            await historyController.flush()
+            NSApplication.shared.terminate(nil)
+        }
+    }
+
     // MARK: - Sampling
 
     private func tick() async {
         do {
-            if isDropdownOpen {
-                // Self-stats feed the footer, only visible while open.
+            if needsLiveDetail {
                 sampleSelfStats()
                 let snapshot = try await monitor.sample()
                 apply(snapshot)
+                buffer(snapshot.interfaceDeltas)
+                await flushHistory(apps: appSamples(from: snapshot))
+                lastAppSampleTime = clock.now
+            } else if appSampleDue {
+                // Idle but time to accrue per-app history: full sample, but
+                // only the menu bar rate reaches the UI (no window open).
+                let snapshot = try await monitor.sample()
+                updateSystemRates(rx: snapshot.systemRxRate, tx: snapshot.systemTxRate)
+                buffer(snapshot.interfaceDeltas)
+                await flushHistory(apps: appSamples(from: snapshot))
+                lastAppSampleTime = clock.now
             } else {
-                let (rx, tx) = try await monitor.sampleSystemRate()
-                applySystemRate(rx: rx, tx: tx)
+                let result = try await monitor.sampleSystemRate()
+                updateSystemRates(rx: result.rxRate, tx: result.txRate)
+                buffer(result.deltas)   // accrue locally; no actor hop this tick
             }
         } catch {
             statusMessage = "Sampling error"
         }
     }
 
-    private func applySystemRate(rx: Double, tx: Double) {
-        updateSystemRates(rx: rx, tx: tx)
+    private var appSampleDue: Bool {
+        guard let last = lastAppSampleTime else { return true }
+        return seconds(since: last) >= historyInterval
+    }
+
+    private func buffer(_ deltas: [InterfaceUsageSample]) {
+        for delta in deltas {
+            pendingInterface[delta.interface, default: (0, 0)].rx &+= delta.rxBytes
+            pendingInterface[delta.interface, default: (0, 0)].tx &+= delta.txBytes
+        }
+    }
+
+    /// Hand buffered interface deltas + this sample's app deltas to the
+    /// recorder, then occasionally flush the in-progress bucket to disk.
+    private func flushHistory(apps: [AppUsageSample]) async {
+        let interfaces = pendingInterface.map {
+            InterfaceUsageSample(interface: $0.key, rxBytes: $0.value.rx, txBytes: $0.value.tx)
+        }
+        pendingInterface.removeAll(keepingCapacity: true)
+        await historyController.accumulate(interfaces: interfaces, apps: apps)
+
+        if let last = lastFlushTime, seconds(since: last) < flushInterval { return }
+        lastFlushTime = clock.now
+        await historyController.flush()
+    }
+
+    private func appSamples(from snapshot: NetworkSnapshot) -> [AppUsageSample] {
+        var apps: [AppUsageSample] = []
+        apps.reserveCapacity(snapshot.processes.count)
+        for usage in snapshot.processes where usage.rxBytes > 0 || usage.txBytes > 0 {
+            if let identity = resolver.identity(pid: usage.pid, fallbackName: usage.name) {
+                apps.append(AppUsageSample(
+                    identity: identity, rxBytes: usage.rxBytes, txBytes: usage.txBytes))
+            }
+        }
+        return apps
     }
 
     private func apply(_ snapshot: NetworkSnapshot) {
@@ -161,11 +230,16 @@ final class AppModel {
         let now = clock.now
         if let lastNanos = lastCPUNanoseconds, let lastTime = lastCPUSampleTime {
             let deltaCPU = Double(sample.cpuNanoseconds &- lastNanos) / 1_000_000_000
-            let components = lastTime.duration(to: now).components
-            let elapsed = Double(components.seconds) + Double(components.attoseconds) / 1e18
+            let elapsed = seconds(since: lastTime, to: now)
             if elapsed > 0 { cpuPercent = max(0, deltaCPU / elapsed * 100) }
         }
         lastCPUNanoseconds = sample.cpuNanoseconds
         lastCPUSampleTime = now
+    }
+
+    private func seconds(since start: ContinuousClock.Instant,
+                         to end: ContinuousClock.Instant? = nil) -> Double {
+        let components = start.duration(to: end ?? clock.now).components
+        return Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }

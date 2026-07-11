@@ -15,8 +15,11 @@ import Darwin
 public actor FlowMonitor {
 
     /// A gap longer than this between full samples re-establishes the
-    /// per-flow baseline instead of reporting an average over the gap.
-    private static let staleGapSeconds: Double = 3.0
+    /// per-flow baseline instead of attributing a delta spread over the gap.
+    /// Must exceed the app's idle per-app history cadence (~10 s), so normal
+    /// continuous sampling always yields valid deltas; only a pathological
+    /// gap (app suspended) re-baselines.
+    private static let staleGapSeconds: Double = 30.0
     private static let responseDeadline: Double = 3.0
 
     private let client = NTStatClient()
@@ -60,16 +63,20 @@ public actor FlowMonitor {
         lastFullSampleTime = nil
     }
 
-    /// Cheap: system-wide rate only (one `sysctl`), no flow enumeration.
-    /// Use while the per-process breakdown isn't on screen.
-    public func sampleSystemRate() throws -> (rxRate: Double, txRate: Double) {
+    /// Cheap: system-wide rate + per-interface byte deltas (one `sysctl`),
+    /// no flow enumeration. Use while the per-process breakdown isn't shown;
+    /// the deltas still feed history.
+    public func sampleSystemRate() throws -> InterfaceRateMeter.Result {
         try interfaceMeter.sample()
     }
 
-    /// Full snapshot: system-wide rate plus the per-process breakdown.
+    /// Full snapshot: system-wide rate, per-process breakdown, and
+    /// per-interface byte deltas (for history).
     public func sample() throws -> NetworkSnapshot {
         let now = clock.now
-        let (systemRx, systemTx) = try interfaceMeter.sample()
+        let interfaceResult = try interfaceMeter.sample()
+        let systemRx = interfaceResult.rxRate
+        let systemTx = interfaceResult.txRate
 
         // Query all counts; the same read stream carries interleaved
         // SRC_ADDED / SRC_REMOVED broadcasts, which we fold in here.
@@ -118,7 +125,8 @@ public actor FlowMonitor {
             timestamp: now,
             systemRxRate: systemRx,
             systemTxRate: systemTx,
-            processes: processes)
+            processes: processes,
+            interfaceDeltas: interfaceResult.deltas)
     }
 
     // MARK: - Private
