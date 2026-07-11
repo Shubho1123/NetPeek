@@ -1,0 +1,15 @@
+# Xcode / SwiftPM build artifacts
+.build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
+.swiftpm/
+
+# Local editor / tooling state
+.claude/settings.local.json
+
+# macOS
+.DS_Store
+# AppleDouble files from non-native volumes
+._*

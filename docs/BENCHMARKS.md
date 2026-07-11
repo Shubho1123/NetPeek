@@ -1,0 +1,86 @@
+# NetPeek Benchmarks
+
+Per-milestone performance measurements against the budgets in DESIGN.md §7:
+RAM < 20 MB · idle CPU < 0.5% · minimal wakeups · startup < 500 ms.
+
+Measurement protocol is DESIGN.md §7.2. Record idle (UI closed) and active
+(window open, live traffic) for each. Same machine each run.
+
+Machine: Apple Silicon · macOS 26 · Command Line Tools (Swift 6.3.3).
+
+## M0 — Data-source validation (library only, no app)
+
+No app process yet, so RAM/CPU/wakeups/startup budgets don't apply — those
+begin at M1 when there's a running `MenuBarExtra`. What M0 establishes is
+that the *chosen mechanism* is budget-friendly by construction:
+
+- **Flow data is push-based** (ntstat SRC_ADDED/REMOVED stream) → no polling
+  timer for connection lifecycle.
+- **Counts pulled in one `QUERY_SRC(ALL)` per tick** → O(1) syscalls per UI
+  update regardless of flow count, not O(flows).
+- **System-wide rate is one `sysctl` per tick.**
+
+Test-suite runtime (proxy for API responsiveness, not a product metric):
+full `NetPeekCore` suite incl. live kernel validation — **0.40 s**, 12 tests.
+
+| Metric | Budget | M0 | Notes |
+|---|---|---|---|
+| RAM | < 20 MB | n/a | no app process yet |
+| Idle CPU | < 0.5% | n/a | measured from M1 |
+| Wakeups | minimal | n/a | design is event-driven; measured from M1 |
+| Startup | < 500 ms | n/a | measured from M1 |
+
+## M1 — Menu bar MVP (2026-07-11)
+
+Xcode 26.6, Release build, Apple Silicon. App is a menu-bar agent
+(LSUIElement); measured while running idle (dropdown closed — the always-on
+state), which is the budget-relevant condition.
+
+| Metric | Budget | M1 (Release) | How measured |
+|---|---|---|---|
+| Physical footprint | < 20 MB | **14 MB** | `footprint <pid>` / `vmmap --summary` |
+| Idle CPU | < 0.5% | **0.033%** | CPU-time delta (0.09→0.10 s) over 30 s idle |
+| Wakeups | minimal | 1 Hz | single `Task.sleep` loop; one `sysctl` per tick while closed (verified 29 ticks/30 s) |
+| Startup | < 500 ms | menu bar item immediate | app is alive and has the ntstat socket open within the first sample |
+
+Notes:
+- **Debug build**: 14.7 MB footprint, same ~0.03% idle CPU — budgets hold in
+  both configs.
+- **Functional proof of monitoring**: `lsof` shows the app holding an open
+  `com.apple.network.statistics` control socket (the ntstat connection from
+  `FlowMonitor.start()`); no crashes, clean log.
+- The **full per-process path** (dropdown open) is the heavier one — one
+  `QUERY_SRC(ALL)` + one `GET_SRC_DESC(ALL)` per tick, O(flows) — but runs
+  only while the dropdown is on screen (`FlowMonitor` gates it via
+  `sample()` vs. `sampleSystemRate()`). It is exercised end-to-end by
+  `FlowMonitorLiveTests`.
+
+### Perf bug caught and fixed during M1
+`InterfaceSampler` resolved interface names with `if_indextoname`, whose
+macOS implementation runs a full `getifaddrs()` per call — O(N²) syscalls
+per sample. Switched to reading the name from the `sockaddr_dl` already in
+the routing dump: **1000 snapshots went from a syscall storm to 29 ms
+(~29 µs each)**, now locked by a regression test. (Separately, a units bug
+in an early CPU-measurement script mis-parsed `M:SS.ss` as `MM:SS`, briefly
+showing a phantom 4% — the real figure is 0.033%.)
+
+## M1.5 — Polish pass (2026-07-11)
+
+Release build, idle (dropdown closed), same machine. Adds: Preferences,
+units, real icons, expandable per-host rows, smoothed graph, stats footer.
+
+| Metric | Budget | M1.5 (Release) | Note |
+|---|---|---|---|
+| Physical footprint | < 20 MB | **16 MB** | +2 MB vs M1 for the richer UI + icon cache |
+| Idle CPU | < 0.5% | **~0.36%** | menu bar redraws as live rates change; ~0.09 CPU-s / 25 s |
+| Full-path footprint | < 20 MB | **16 MB** | with dropdown open + active download |
+
+Budget-shaping intact: self-stats (`proc_pid_rusage`) and the per-flow query
+run only while the dropdown is open; idle assigns to the published rates are
+guarded so a quiet app does no menu bar redraws. Also added per-host
+attribution (remote IPs parsed from the ntstat descriptor, offset 168) —
+prepares M3's domain/service layer. 31 NetPeekCore tests pass.
+
+## M2 — Full dashboard window + history
+
+_Pending._

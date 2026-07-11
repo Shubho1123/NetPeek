@@ -1,0 +1,4 @@
+module CNetPeek {
+    header "CNetPeek.h"
+    export *
+}

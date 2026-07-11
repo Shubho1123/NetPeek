@@ -1,0 +1,98 @@
+import Darwin
+
+/// Live network usage for one remote host (a peer IP for now; M3 adds
+/// reverse-DNS hostnames and a service catalog on top of this same shape).
+public struct HostUsage: Identifiable, Sendable, Hashable {
+    /// The remote peer identity — currently an IP address string.
+    public let host: String
+    /// Reverse-DNS hostname / service name, once resolved (M3). nil for now.
+    public let hostname: String?
+    public let rxRate: Double
+    public let txRate: Double
+
+    public var id: String { host }
+    public var totalRate: Double { rxRate + txRate }
+    /// Best label available: resolved hostname if present, else the IP.
+    public var displayName: String { hostname ?? host }
+
+    public init(host: String, hostname: String? = nil, rxRate: Double, txRate: Double) {
+        self.host = host
+        self.hostname = hostname
+        self.rxRate = rxRate
+        self.txRate = txRate
+    }
+}
+
+/// Live network usage for one process, aggregated from its flows.
+public struct ProcessUsage: Identifiable, Sendable, Hashable {
+    public var id: pid_t { pid }
+    public let pid: pid_t
+    /// Process name from the flow descriptor (e.g. "com.apple.WebKit.Net").
+    /// The app layer resolves this to a display name + icon via the pid.
+    public let name: String
+    /// Bytes per second, averaged over the sampling interval.
+    public let rxRate: Double
+    public let txRate: Double
+    /// Number of active flows contributing to this process.
+    public let flowCount: Int
+    /// Per-remote-host breakdown, sorted by total rate descending.
+    public let hosts: [HostUsage]
+
+    public var totalRate: Double { rxRate + txRate }
+
+    public init(
+        pid: pid_t, name: String, rxRate: Double, txRate: Double,
+        flowCount: Int, hosts: [HostUsage] = []
+    ) {
+        self.pid = pid
+        self.name = name
+        self.rxRate = rxRate
+        self.txRate = txRate
+        self.flowCount = flowCount
+        self.hosts = hosts
+    }
+}
+
+/// One coherent reading of network state: system-wide throughput plus the
+/// per-process breakdown, taken at `timestamp`.
+public struct NetworkSnapshot: Sendable {
+    public let timestamp: ContinuousClock.Instant
+    /// System-wide rates across physical interfaces (loopback excluded).
+    public let systemRxRate: Double
+    public let systemTxRate: Double
+    /// Per-process usage, sorted by total rate descending.
+    public let processes: [ProcessUsage]
+
+    public init(
+        timestamp: ContinuousClock.Instant,
+        systemRxRate: Double,
+        systemTxRate: Double,
+        processes: [ProcessUsage]
+    ) {
+        self.timestamp = timestamp
+        self.systemRxRate = systemRxRate
+        self.systemTxRate = systemTxRate
+        self.processes = processes
+    }
+
+    public static func empty(at timestamp: ContinuousClock.Instant) -> NetworkSnapshot {
+        NetworkSnapshot(timestamp: timestamp, systemRxRate: 0, systemTxRate: 0, processes: [])
+    }
+}
+
+/// Identity of a flow's owning process plus its remote peer, parsed from an
+/// ntstat source descriptor.
+public struct FlowDescriptor: Sendable, Hashable {
+    public let pid: pid_t
+    public let processName: String
+    /// Remote peer IP (v4 or v6), if the descriptor carried a usable address.
+    public let remoteAddress: String?
+    public let remotePort: UInt16?
+
+    public init(pid: pid_t, processName: String, remoteAddress: String? = nil, remotePort: UInt16? = nil) {
+        self.pid = pid
+        self.processName = processName
+        self.remoteAddress = remoteAddress
+        self.remotePort = remotePort
+    }
+}
