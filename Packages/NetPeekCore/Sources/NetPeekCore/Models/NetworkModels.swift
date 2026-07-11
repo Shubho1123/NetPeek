@@ -1,25 +1,87 @@
 import Darwin
 
-/// Live network usage for one remote host (a peer IP for now; M3 adds
-/// reverse-DNS hostnames and a service catalog on top of this same shape).
+/// Live network usage for one remote host (a peer IP now; reverse-DNS
+/// hostnames arrive in M2.5, a service catalog and DB-backed host history
+/// later). `country`/`asn` are reserved for future geo/ASN enrichment and
+/// are nil until then — present now so the model needn't reshape.
 public struct HostUsage: Identifiable, Sendable, Hashable {
     /// The remote peer identity — currently an IP address string.
     public let host: String
-    /// Reverse-DNS hostname / service name, once resolved (M3). nil for now.
+    /// Reverse-DNS hostname / service name, once resolved. nil for now.
     public let hostname: String?
     public let rxRate: Double
     public let txRate: Double
+    /// Reserved for future enrichment (nullable, not yet populated).
+    public let country: String?
+    public let asn: String?
 
     public var id: String { host }
     public var totalRate: Double { rxRate + txRate }
     /// Best label available: resolved hostname if present, else the IP.
     public var displayName: String { hostname ?? host }
 
-    public init(host: String, hostname: String? = nil, rxRate: Double, txRate: Double) {
+    public init(
+        host: String, hostname: String? = nil, rxRate: Double, txRate: Double,
+        country: String? = nil, asn: String? = nil
+    ) {
         self.host = host
         self.hostname = hostname
         self.rxRate = rxRate
         self.txRate = txRate
+        self.country = country
+        self.asn = asn
+    }
+}
+
+/// One live connection (flow) with full metadata, for the connection
+/// inspector (M2.5). Assembled from ntstat flow data. Fields the inspector
+/// will fill progressively (`remoteHostname`, `tcpState`) and future-use
+/// enrichment (`country`, `asn`) are nullable so the model is stable.
+public struct ConnectionDetail: Identifiable, Sendable, Hashable {
+    /// Kernel source reference — a stable per-flow id.
+    public let id: UInt64
+    public let pid: pid_t
+    public let transport: TransportProtocol
+    public let localPort: UInt16
+    public let remoteAddress: String
+    public let remotePort: UInt16
+    public let remoteHostname: String?
+    /// Human-readable TCP state (e.g. "ESTABLISHED"); nil for UDP/unknown.
+    public let tcpState: String?
+    /// Cumulative bytes for the flow.
+    public let rxBytes: UInt64
+    public let txBytes: UInt64
+    /// Bytes/sec over the sampling interval.
+    public let rxRate: Double
+    public let txRate: Double
+    /// Reserved for future geo/ASN enrichment (nullable).
+    public let country: String?
+    public let asn: String?
+
+    public var totalRate: Double { rxRate + txRate }
+    public var displayHost: String { remoteHostname ?? remoteAddress }
+
+    public init(
+        id: UInt64, pid: pid_t, transport: TransportProtocol,
+        localPort: UInt16, remoteAddress: String, remotePort: UInt16,
+        remoteHostname: String? = nil, tcpState: String? = nil,
+        rxBytes: UInt64, txBytes: UInt64, rxRate: Double, txRate: Double,
+        country: String? = nil, asn: String? = nil
+    ) {
+        self.id = id
+        self.pid = pid
+        self.transport = transport
+        self.localPort = localPort
+        self.remoteAddress = remoteAddress
+        self.remotePort = remotePort
+        self.remoteHostname = remoteHostname
+        self.tcpState = tcpState
+        self.rxBytes = rxBytes
+        self.txBytes = txBytes
+        self.rxRate = rxRate
+        self.txRate = txRate
+        self.country = country
+        self.asn = asn
     }
 }
 

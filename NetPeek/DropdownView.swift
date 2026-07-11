@@ -7,6 +7,7 @@ import AppKit
 /// expensive per-process query runs only while this is on screen.
 struct DropdownView: View {
     @Bindable var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     private var units: Settings.Units { model.settings.units }
 
@@ -42,6 +43,17 @@ struct DropdownView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            Button {
+                openWindow(id: DashboardWindow.id)
+                DashboardWindow.didOpen()
+            } label: {
+                Image(systemName: "macwindow")
+                    .font(.system(size: 12))
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help("Open Dashboard")
+
             SettingsLink {
                 Image(systemName: "gearshape")
                     .font(.system(size: 12))

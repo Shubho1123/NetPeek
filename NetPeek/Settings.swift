@@ -46,8 +46,14 @@ final class Settings {
         }
     }
 
-    /// Allowed update intervals in seconds.
+    /// Allowed menu bar update intervals in seconds.
     static let intervalOptions: [Double] = [0.5, 1, 2, 5]
+
+    /// Allowed idle per-app history sampling cadences (seconds). Changing
+    /// this needs no schema or recorder change — the recorder works on byte
+    /// deltas regardless of cadence. Lower = better short-flow accuracy at a
+    /// small CPU cost. Exposed under Advanced.
+    static let historyCadenceOptions: [Double] = [10, 5, 2]
 
     var units: Units {
         didSet { defaults.set(units.rawValue, forKey: Keys.units) }
@@ -63,6 +69,10 @@ final class Settings {
     }
     var retention: Retention {
         didSet { defaults.set(retention.rawValue, forKey: Keys.retention) }
+    }
+    /// Idle per-app history sampling cadence in seconds (Advanced).
+    var historySamplingInterval: Double {
+        didSet { defaults.set(historySamplingInterval, forKey: Keys.historyCadence) }
     }
 
     /// Reflects the real Login Items registration; toggling calls SMAppService.
@@ -83,6 +93,8 @@ final class Settings {
         self.updateInterval = Self.intervalOptions.contains(storedInterval ?? 0) ? storedInterval! : 1
         self.showInactiveApps = defaults.object(forKey: Keys.showInactiveApps) as? Bool ?? false
         self.retention = Retention(rawValue: defaults.integer(forKey: Keys.retention)) ?? .day
+        let storedCadence = defaults.object(forKey: Keys.historyCadence) as? Double
+        self.historySamplingInterval = Self.historyCadenceOptions.contains(storedCadence ?? 0) ? storedCadence! : 10
         self.launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
@@ -105,5 +117,6 @@ final class Settings {
         static let updateInterval = "updateInterval"
         static let showInactiveApps = "showInactiveApps"
         static let retention = "retentionDays"
+        static let historyCadence = "historySamplingInterval"
     }
 }

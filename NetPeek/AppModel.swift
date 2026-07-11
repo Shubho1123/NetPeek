@@ -43,6 +43,8 @@ final class AppModel {
     private(set) var history: [RatePoint] = []
     private(set) var ramBytes: UInt64 = 0
     private(set) var cpuPercent: Double = 0
+    private(set) var activeConnectionCount: Int = 0
+    private(set) var activeInterface: String?
     private(set) var statusMessage: String?
 
     let settings: Settings
@@ -64,7 +66,6 @@ final class AppModel {
     private let resolver = ProcessInfoResolver()
     private let historyLimit = 60
     private let topProcessLimit = 8
-    private let historyInterval: Double = 10   // idle per-app sampling cadence
     private let flushInterval: Double = 30      // durability flush cadence
     private var samplingTask: Task<Void, Never>?
 
@@ -150,13 +151,18 @@ final class AppModel {
 
     private var appSampleDue: Bool {
         guard let last = lastAppSampleTime else { return true }
-        return seconds(since: last) >= historyInterval
+        return seconds(since: last) >= settings.historySamplingInterval
     }
 
     private func buffer(_ deltas: [InterfaceUsageSample]) {
         for delta in deltas {
             pendingInterface[delta.interface, default: (0, 0)].rx &+= delta.rxBytes
             pendingInterface[delta.interface, default: (0, 0)].tx &+= delta.txBytes
+        }
+        // Track the busiest interface this tick as the "active" one.
+        if let busiest = deltas.max(by: { $0.rxBytes + $0.txBytes < $1.rxBytes + $1.txBytes }),
+           busiest.rxBytes + busiest.txBytes > 0, activeInterface != busiest.interface {
+            activeInterface = busiest.interface
         }
     }
 
@@ -203,6 +209,7 @@ final class AppModel {
                 txRate: usage.txRate,
                 hosts: usage.hosts)
         }
+        activeConnectionCount = snapshot.processes.reduce(0) { $0 + $1.flowCount }
         resolver.prune(livePids: Set(snapshot.processes.map(\.pid)))
     }
 

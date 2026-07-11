@@ -22,6 +22,12 @@ struct NetPeekApp: App {
         }
         .menuBarExtraStyle(.window)
 
+        Window("NetPeek", id: DashboardWindow.id) {
+            DashboardView(model: model)
+        }
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 1120, height: 720)
+
         // Fully qualified: our own `Settings` type would otherwise shadow
         // SwiftUI's Settings scene.
         SwiftUI.Settings {

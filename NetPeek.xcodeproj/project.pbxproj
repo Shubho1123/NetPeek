@@ -22,6 +22,12 @@
 		1F000000000000000000020B /* SelfStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010B /* SelfStats.swift */; };
 		1F000000000000000000020C /* PreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010C /* PreferencesView.swift */; };
 		1F000000000000000000020D /* HistoryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010D /* HistoryController.swift */; };
+		1F000000000000000000020E /* SettingsForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010E /* SettingsForm.swift */; };
+		1F000000000000000000020F /* DashboardSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010F /* DashboardSection.swift */; };
+		1F0000000000000000000210 /* DashboardStatCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000110 /* DashboardStatCard.swift */; };
+		1F0000000000000000000211 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000111 /* OverviewView.swift */; };
+		1F0000000000000000000212 /* DashboardPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000112 /* DashboardPlaceholderView.swift */; };
+		1F0000000000000000000213 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000113 /* DashboardView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +47,12 @@
 		1F000000000000000000010B /* SelfStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfStats.swift; sourceTree = "<group>"; };
 		1F000000000000000000010C /* PreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesView.swift; sourceTree = "<group>"; };
 		1F000000000000000000010D /* HistoryController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryController.swift; sourceTree = "<group>"; };
+		1F000000000000000000010E /* SettingsForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsForm.swift; sourceTree = "<group>"; };
+		1F000000000000000000010F /* DashboardSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardSection.swift; sourceTree = "<group>"; };
+		1F0000000000000000000110 /* DashboardStatCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardStatCard.swift; sourceTree = "<group>"; };
+		1F0000000000000000000111 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000112 /* DashboardPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardPlaceholderView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000113 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -87,6 +99,12 @@
 				1F000000000000000000010B /* SelfStats.swift */,
 				1F000000000000000000010C /* PreferencesView.swift */,
 				1F000000000000000000010D /* HistoryController.swift */,
+				1F000000000000000000010E /* SettingsForm.swift */,
+				1F000000000000000000010F /* DashboardSection.swift */,
+				1F0000000000000000000110 /* DashboardStatCard.swift */,
+				1F0000000000000000000111 /* OverviewView.swift */,
+				1F0000000000000000000112 /* DashboardPlaceholderView.swift */,
+				1F0000000000000000000113 /* DashboardView.swift */,
 				1F0000000000000000000013 /* Assets.xcassets */,
 				1F0000000000000000000015 /* NetPeek.entitlements */,
 			);
@@ -181,6 +199,12 @@
 				1F000000000000000000020B /* SelfStats.swift in Sources */,
 				1F000000000000000000020C /* PreferencesView.swift in Sources */,
 				1F000000000000000000020D /* HistoryController.swift in Sources */,
+				1F000000000000000000020E /* SettingsForm.swift in Sources */,
+				1F000000000000000000020F /* DashboardSection.swift in Sources */,
+				1F0000000000000000000210 /* DashboardStatCard.swift in Sources */,
+				1F0000000000000000000211 /* OverviewView.swift in Sources */,
+				1F0000000000000000000212 /* DashboardPlaceholderView.swift in Sources */,
+				1F0000000000000000000213 /* DashboardView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
