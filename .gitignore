@@ -13,3 +13,4 @@ DerivedData/
 .DS_Store
 # AppleDouble files from non-native volumes
 ._*
+*.dmg
