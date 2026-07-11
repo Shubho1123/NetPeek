@@ -153,7 +153,7 @@ public struct NetworkSnapshot: Sendable {
     }
 }
 
-/// Identity of a flow's owning process plus its remote peer, parsed from an
+/// Identity of a flow's owning process plus its endpoints, parsed from an
 /// ntstat source descriptor.
 public struct FlowDescriptor: Sendable, Hashable {
     public let pid: pid_t
@@ -161,11 +161,16 @@ public struct FlowDescriptor: Sendable, Hashable {
     /// Remote peer IP (v4 or v6), if the descriptor carried a usable address.
     public let remoteAddress: String?
     public let remotePort: UInt16?
+    public let localPort: UInt16?
 
-    public init(pid: pid_t, processName: String, remoteAddress: String? = nil, remotePort: UInt16? = nil) {
+    public init(
+        pid: pid_t, processName: String,
+        remoteAddress: String? = nil, remotePort: UInt16? = nil, localPort: UInt16? = nil
+    ) {
         self.pid = pid
         self.processName = processName
         self.remoteAddress = remoteAddress
         self.remotePort = remotePort
+        self.localPort = localPort
     }
 }

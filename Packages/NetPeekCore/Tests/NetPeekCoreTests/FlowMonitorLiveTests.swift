@@ -85,6 +85,17 @@ struct FlowMonitorLiveTests {
         // so the process should have at least one host with our peer IP.
         #expect(usage.hosts.contains { $0.host == "127.0.0.1" },
                 "no per-host breakdown for the loopback peer; hosts=\(usage.hosts.map(\.host))")
+
+        // Connection detail for the inspector: our pid should have a TCP
+        // connection to 127.0.0.1 with the server port and cumulative bytes.
+        let connections = await monitor.connections(for: myPid)
+        let toServer = connections.first {
+            $0.remoteAddress == "127.0.0.1" && $0.remotePort == connection.serverPort
+        }
+        let detail = try #require(toServer, "no ConnectionDetail for our loopback flow")
+        #expect(detail.transport == .tcp)
+        #expect(detail.txBytes > 0 || detail.rxBytes > 0)
+        #expect(detail.localPort != 0)
     }
 }
 

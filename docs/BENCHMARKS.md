@@ -100,6 +100,26 @@ short burst) can be missed, since a delta needs the flow present in two
 consecutive samples; long-lived flows (streaming, downloads, syncing —
 the common case) are captured. System totals stay exact regardless.
 
+## M2.3 / M2.4 — Dashboard shell + Applications (2026-07-11)
+
+Release build, same machine. The <20 MB / <0.5% budget applies to the
+always-running **background/idle** state (menu bar agent, dashboard closed).
+
+| State | Footprint | CPU | Note |
+|---|---|---|---|
+| Idle (dashboard closed) | **16 MB** | **0.33%** | within budget; shell adds no idle cost |
+| Dashboard open (active) | ~90 MB | ~1.4% | rich native window: Table + charts + app icons + 1 Hz live updates; **stable, no leak** (88–92 MB over time) |
+
+The open-window cost is the expected footprint of a native SwiftUI window
+(comparable to Activity Monitor / Little Snitch when their windows are open);
+it is freed when the window closes (dashboard-only state is cleared on close).
+Window state restoration re-opens the dashboard on launch if it was open at
+quit — verified the app returns to 16 MB idle once closed.
+
+44 NetPeekCore tests. New Core infra: `FlowMonitor.connections()`
+(per-flow ConnectionDetail: transport, ports, bytes, rate), `HostResolver`
+(async reverse DNS, LRU, negatives cached).
+
 ## M2 — Full dashboard window + history
 
-_In progress (M2.3+)._
+_In progress (M2.5+)._

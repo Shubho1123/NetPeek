@@ -29,6 +29,8 @@ public actor FlowMonitor {
     private var descriptors: [UInt64: FlowDescriptor] = [:]
     private var pendingDescriptors: Set<UInt64> = []
     private var previousCounts: [UInt64: FlowAggregator.CountSample] = [:]
+    private var transports: [UInt64: TransportProtocol] = [:]
+    private var latestConnections: [ConnectionDetail] = []
     private var lastFullSampleTime: ContinuousClock.Instant?
     private var started = false
 
@@ -43,8 +45,12 @@ public actor FlowMonitor {
         var anyAccepted = false
         for provider in NTStatProvider.allCases {
             let context = try client.subscribeAllSources(provider: provider)
-            let (_, response) = try client.collect(
+            let (events, response) = try client.collect(
                 untilResponseTo: context, deadlineSeconds: Self.responseDeadline)
+            // Capture pre-existing flows' transport from their SRC_ADDED.
+            for case let .srcAdded(srcRef, prov) in events {
+                transports[srcRef] = Self.transport(for: prov)
+            }
             if case .success = response { anyAccepted = true }
         }
         guard anyAccepted else {
@@ -60,7 +66,22 @@ public actor FlowMonitor {
         descriptors.removeAll()
         pendingDescriptors.removeAll()
         previousCounts.removeAll()
+        transports.removeAll()
+        latestConnections.removeAll()
         lastFullSampleTime = nil
+    }
+
+    /// The live connections observed in the last `sample()`, optionally
+    /// filtered to one process. Cheap: returns cached data (no I/O).
+    public func connections(for pid: pid_t? = nil) -> [ConnectionDetail] {
+        guard let pid else { return latestConnections }
+        return latestConnections.filter { $0.pid == pid }
+    }
+
+    private static func transport(for provider: UInt32) -> TransportProtocol {
+        // Providers: 2/3 = TCP kernel/userland, 4/5 = UDP kernel/userland.
+        (provider == NTStatProvider.udpKernel.rawValue
+         || provider == NTStatProvider.udpUserland.rawValue) ? .udp : .tcp
     }
 
     /// Cheap: system-wide rate + per-interface byte deltas (one `sysctl`),
@@ -91,7 +112,8 @@ public actor FlowMonitor {
             case let .counts(srcRef, rx, tx):
                 currentCounts[srcRef] = .init(rx: rx, tx: tx)
                 if descriptors[srcRef] == nil { pendingDescriptors.insert(srcRef) }
-            case let .srcAdded(srcRef, _):
+            case let .srcAdded(srcRef, provider):
+                if transports[srcRef] == nil { transports[srcRef] = Self.transport(for: provider) }
                 if descriptors[srcRef] == nil { pendingDescriptors.insert(srcRef) }
             case let .srcRemoved(srcRef):
                 descriptors[srcRef] = nil
@@ -113,13 +135,16 @@ public actor FlowMonitor {
                 current: currentCounts,
                 descriptors: descriptors,
                 elapsed: elapsed)
+            latestConnections = buildConnections(current: currentCounts, elapsed: elapsed)
         } else {
             processes = []
+            latestConnections = buildConnections(current: currentCounts, elapsed: nil)
         }
 
         previousCounts = currentCounts
         lastFullSampleTime = now
         pruneDescriptors(liveSources: currentCounts.keys)
+        transports = transports.filter { currentCounts[$0.key] != nil }
 
         return NetworkSnapshot(
             timestamp: now,
@@ -130,6 +155,40 @@ public actor FlowMonitor {
     }
 
     // MARK: - Private
+
+    /// Assemble live `ConnectionDetail`s from the current counts + descriptors.
+    /// Only flows with a known remote peer are real connections. Rates need a
+    /// prior sample and a fresh interval; `elapsed == nil` yields zero rates.
+    private func buildConnections(
+        current: [UInt64: FlowAggregator.CountSample], elapsed: Double?
+    ) -> [ConnectionDetail] {
+        var result: [ConnectionDetail] = []
+        result.reserveCapacity(current.count)
+        for (srcRef, counts) in current {
+            guard let descriptor = descriptors[srcRef],
+                  let remote = descriptor.remoteAddress else { continue }
+            var rxRate = 0.0
+            var txRate = 0.0
+            if let elapsed, elapsed > 0, let before = previousCounts[srcRef] {
+                let rxDelta = counts.rx >= before.rx ? counts.rx - before.rx : 0
+                let txDelta = counts.tx >= before.tx ? counts.tx - before.tx : 0
+                rxRate = Double(rxDelta) / elapsed
+                txRate = Double(txDelta) / elapsed
+            }
+            result.append(ConnectionDetail(
+                id: srcRef,
+                pid: descriptor.pid,
+                transport: transports[srcRef] ?? .tcp,
+                localPort: descriptor.localPort ?? 0,
+                remoteAddress: remote,
+                remotePort: descriptor.remotePort ?? 0,
+                rxBytes: counts.rx,
+                txBytes: counts.tx,
+                rxRate: rxRate,
+                txRate: txRate))
+        }
+        return result
+    }
 
     private func fetchPendingDescriptors() throws {
         guard !pendingDescriptors.isEmpty else { return }

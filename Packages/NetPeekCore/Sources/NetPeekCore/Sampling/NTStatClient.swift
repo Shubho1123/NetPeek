@@ -222,6 +222,7 @@ public final class NTStatClient {
     /// independently optional (nil if its family isn't recognized).
     public static func parseDescriptor(_ payload: [UInt8]) -> FlowDescriptor? {
         let pidOffset = 16
+        let localSockaddrOffset = 140
         let remoteSockaddrOffset = 168
         let nameOffset = 212
         let nameMaxLength = 64
@@ -247,7 +248,18 @@ public final class NTStatClient {
         let remote = parseSockaddr(payload, at: remoteSockaddrOffset)
         return FlowDescriptor(
             pid: pid, processName: name,
-            remoteAddress: remote?.address, remotePort: remote?.port)
+            remoteAddress: remote?.address, remotePort: remote?.port,
+            localPort: parsePort(payload, at: localSockaddrOffset))
+    }
+
+    /// Just the port from a sockaddr (independent of address validity — the
+    /// local endpoint is often 0.0.0.0 but still has a meaningful port).
+    static func parsePort(_ payload: [UInt8], at offset: Int) -> UInt16? {
+        guard payload.count >= offset + 4 else { return nil }
+        let family = Int32(payload[offset + 1])
+        guard family == AF_INET || family == AF_INET6 else { return nil }
+        let port = (UInt16(payload[offset + 2]) << 8) | UInt16(payload[offset + 3])
+        return port == 0 ? nil : port
     }
 
     /// Reads an IPv4/IPv6 endpoint from a `sockaddr_in`/`sockaddr_in6` at the

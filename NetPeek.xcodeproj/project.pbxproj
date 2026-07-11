@@ -28,6 +28,7 @@
 		1F0000000000000000000211 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000111 /* OverviewView.swift */; };
 		1F0000000000000000000212 /* DashboardPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000112 /* DashboardPlaceholderView.swift */; };
 		1F0000000000000000000213 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000113 /* DashboardView.swift */; };
+		1F0000000000000000000214 /* ApplicationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000114 /* ApplicationsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -53,6 +54,7 @@
 		1F0000000000000000000111 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		1F0000000000000000000112 /* DashboardPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardPlaceholderView.swift; sourceTree = "<group>"; };
 		1F0000000000000000000113 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000114 /* ApplicationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -105,6 +107,7 @@
 				1F0000000000000000000111 /* OverviewView.swift */,
 				1F0000000000000000000112 /* DashboardPlaceholderView.swift */,
 				1F0000000000000000000113 /* DashboardView.swift */,
+				1F0000000000000000000114 /* ApplicationsView.swift */,
 				1F0000000000000000000013 /* Assets.xcassets */,
 				1F0000000000000000000015 /* NetPeek.entitlements */,
 			);
@@ -205,6 +208,7 @@
 				1F0000000000000000000211 /* OverviewView.swift in Sources */,
 				1F0000000000000000000212 /* DashboardPlaceholderView.swift in Sources */,
 				1F0000000000000000000213 /* DashboardView.swift in Sources */,
+				1F0000000000000000000214 /* ApplicationsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

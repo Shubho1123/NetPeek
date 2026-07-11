@@ -31,6 +31,30 @@ final class AppModel {
         var total: Double { rx + tx }
     }
 
+    /// A per-app row for the dashboard Applications table (session view).
+    struct LiveApp: Identifiable {
+        let id: pid_t
+        let identity: AppIdentity
+        let icon: NSImage?
+        let rxRate: Double
+        let txRate: Double
+        let totalRxBytes: UInt64
+        let totalTxBytes: UInt64
+        let lastActivity: Date?
+        var displayName: String { identity.displayName }
+        var totalBytes: UInt64 { totalRxBytes &+ totalTxBytes }
+        var totalRate: Double { rxRate + txRate }
+    }
+
+    private struct SessionEntry {
+        var cumRx: UInt64 = 0
+        var cumTx: UInt64 = 0
+        var rxRate: Double = 0
+        var txRate: Double = 0
+        var pid: pid_t = 0
+        var lastActivity: Date?
+    }
+
     /// Rate below which an app is considered inactive and hidden by default.
     static let inactiveThreshold: Double = 1_000  // 1 KB/s
 
@@ -47,6 +71,14 @@ final class AppModel {
     private(set) var activeInterface: String?
     private(set) var statusMessage: String?
 
+    // Dashboard-only live data (populated while the dashboard is open).
+    private(set) var liveApps: [LiveApp] = []
+    private(set) var liveConnections: [ConnectionDetail] = []
+    private(set) var resolvedHosts: [String: String] = [:]
+    private var sessionApps: [AppIdentity: SessionEntry] = [:]
+    private var attemptedHosts: Set<String> = []
+    private let hostResolver = HostResolver()
+
     let settings: Settings
     let historyController: HistoryController
 
@@ -58,7 +90,17 @@ final class AppModel {
         }
     }
     /// Set by the dashboard window when it needs live per-process data.
-    var isDashboardLive = false
+    var isDashboardLive = false {
+        didSet {
+            guard isDashboardLive != oldValue, !isDashboardLive else { return }
+            // Free dashboard-only state when the window closes.
+            liveApps = []
+            liveConnections = []
+            resolvedHosts = [:]
+            attemptedHosts = []
+            sessionApps = [:]
+        }
+    }
 
     private var needsLiveDetail: Bool { isDropdownOpen || isDashboardLive }
 
@@ -128,6 +170,11 @@ final class AppModel {
                 sampleSelfStats()
                 let snapshot = try await monitor.sample()
                 apply(snapshot)
+                if isDashboardLive {
+                    updateLiveApps(snapshot)
+                    liveConnections = await monitor.connections()
+                    resolveVisibleHosts()
+                }
                 buffer(snapshot.interfaceDeltas)
                 await flushHistory(apps: appSamples(from: snapshot))
                 lastAppSampleTime = clock.now
@@ -178,6 +225,53 @@ final class AppModel {
         if let last = lastFlushTime, seconds(since: last) < flushInterval { return }
         lastFlushTime = clock.now
         await historyController.flush()
+    }
+
+    /// Update the session per-app table from a full snapshot (dashboard only).
+    private func updateLiveApps(_ snapshot: NetworkSnapshot) {
+        let now = Date()
+        var present: Set<AppIdentity> = []
+        for usage in snapshot.processes {
+            guard let identity = resolver.identity(pid: usage.pid, fallbackName: usage.name) else { continue }
+            present.insert(identity)
+            var entry = sessionApps[identity] ?? SessionEntry()
+            entry.cumRx &+= usage.rxBytes
+            entry.cumTx &+= usage.txBytes
+            entry.rxRate = usage.rxRate
+            entry.txRate = usage.txRate
+            entry.pid = usage.pid
+            if usage.rxBytes > 0 || usage.txBytes > 0 { entry.lastActivity = now }
+            sessionApps[identity] = entry
+        }
+        // Zero the live rate of apps not active this tick (they stay listed
+        // with their session totals, like Activity Monitor).
+        for key in sessionApps.keys where !present.contains(key) {
+            sessionApps[key]?.rxRate = 0
+            sessionApps[key]?.txRate = 0
+        }
+        liveApps = sessionApps.map { identity, entry in
+            LiveApp(
+                id: entry.pid,
+                identity: identity,
+                icon: resolver.resolve(pid: entry.pid, fallbackName: identity.displayName).icon,
+                rxRate: entry.rxRate, txRate: entry.txRate,
+                totalRxBytes: entry.cumRx, totalTxBytes: entry.cumTx,
+                lastActivity: entry.lastActivity)
+        }
+    }
+
+    /// Kick off reverse-DNS for connection peers not yet attempted. Each IP is
+    /// resolved at most once (negatives included), so this spawns no work on
+    /// steady state.
+    private func resolveVisibleHosts() {
+        for connection in liveConnections where !attemptedHosts.contains(connection.remoteAddress) {
+            let ip = connection.remoteAddress
+            attemptedHosts.insert(ip)
+            Task { [weak self] in
+                guard let self, let name = await self.hostResolver.hostname(for: ip) else { return }
+                self.resolvedHosts[ip] = name
+            }
+        }
     }
 
     private func appSamples(from snapshot: NetworkSnapshot) -> [AppUsageSample] {

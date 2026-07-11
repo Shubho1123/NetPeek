@@ -35,8 +35,7 @@ struct DashboardView: View {
         case .overview:
             OverviewView(model: model)
         case .applications:
-            DashboardPlaceholderView(section: .applications,
-                message: "A searchable, sortable table of apps with live download/upload and expandable per-connection detail. Arriving next.")
+            ApplicationsView(model: model)
         case .connections:
             DashboardPlaceholderView(section: .connections,
                 message: "A live connection inspector — host, IP, port, protocol, state, and per-connection throughput. Arriving next.")
