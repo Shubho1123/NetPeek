@@ -1,0 +1,117 @@
+<Page
+    x:Class="NetPeek.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    mc:Ignorable="d">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="4" MaxWidth="720" HorizontalAlignment="Left">
+
+            <TextBlock Text="General" Style="{StaticResource BodyStrongTextBlockStyle}"
+                       Margin="1,0,0,4" />
+
+            <controls:SettingsCard Header="Launch at login"
+                                    Description="Start NetPeek automatically when you sign in.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE81C;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="LaunchAtLoginToggle" Toggled="LaunchAtLoginToggle_Toggled" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard Header="Update interval"
+                                    Description="How often the tray icon and dashboard refresh.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE895;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="UpdateIntervalCombo" SelectionChanged="UpdateIntervalCombo_SelectionChanged" MinWidth="140">
+                    <ComboBoxItem Content="0.5 s" />
+                    <ComboBoxItem Content="1 s" />
+                    <ComboBoxItem Content="2 s" />
+                    <ComboBoxItem Content="5 s" />
+                </ComboBox>
+            </controls:SettingsCard>
+
+            <TextBlock Text="Display" Style="{StaticResource BodyStrongTextBlockStyle}"
+                       Margin="1,20,0,4" />
+
+            <controls:SettingsCard Header="Units"
+                                    Description="How rates are displayed throughout the app.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE9D9;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="UnitsCombo" SelectionChanged="UnitsCombo_SelectionChanged" MinWidth="140">
+                    <ComboBoxItem Content="Bytes/s" />
+                    <ComboBoxItem Content="Bits/s" />
+                    <ComboBoxItem Content="Mbps" />
+                </ComboBox>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard Header="System tray"
+                                    Description="Compact shows values only; Detailed includes units.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7C4;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="TrayDisplayModeCombo" SelectionChanged="TrayDisplayModeCombo_SelectionChanged" MinWidth="140">
+                    <ComboBoxItem Content="Compact" />
+                    <ComboBoxItem Content="Detailed" />
+                </ComboBox>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard Header="App theme"
+                                    Description="Override the system light/dark setting.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="ThemeCombo" SelectionChanged="ThemeCombo_SelectionChanged" MinWidth="140">
+                    <ComboBoxItem Content="System" />
+                    <ComboBoxItem Content="Light" />
+                    <ComboBoxItem Content="Dark" />
+                </ComboBox>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard Header="Show inactive apps"
+                                    Description="Include apps with no current network activity in the Applications list.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE71C;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="ShowInactiveAppsToggle" Toggled="ShowInactiveAppsToggle_Toggled" />
+            </controls:SettingsCard>
+
+            <TextBlock Text="History" Style="{StaticResource BodyStrongTextBlockStyle}"
+                       Margin="1,20,0,4" />
+
+            <controls:SettingsCard Header="Keep history for"
+                                    Description="Older usage data is pruned automatically.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE81C;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="RetentionCombo" SelectionChanged="RetentionCombo_SelectionChanged" MinWidth="140">
+                    <ComboBoxItem Content="24 hours" />
+                    <ComboBoxItem Content="7 days" />
+                    <ComboBoxItem Content="30 days" />
+                </ComboBox>
+            </controls:SettingsCard>
+
+            <controls:SettingsExpander Header="Advanced"
+                                        Description="Per-app history sampling cadence.">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE9F5;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard Header="History sampling"
+                                            Description="Faster sampling improves per-app accuracy for short connections, at a small CPU cost.">
+                        <ComboBox x:Name="HistorySamplingCombo" SelectionChanged="HistorySamplingCombo_SelectionChanged" MinWidth="140">
+                            <ComboBoxItem Content="10 s" />
+                            <ComboBoxItem Content="5 s" />
+                            <ComboBoxItem Content="2 s" />
+                        </ComboBox>
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>
