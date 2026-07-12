@@ -1,60 +1,89 @@
 # NetPeek
 
-A lightweight, native network traffic monitor — per-app bandwidth, live
-connections, and history, without the resource footprint of an Electron app.
+A lightweight macOS network traffic monitor — a menu bar item for live
+bandwidth, backed by a full window for per-process, per-host, and historical
+detail. Native Swift 6 / SwiftUI, no third-party dependencies.
 
-NetPeek is built as **independent, fully native applications per platform**
-that share a product identity (branding, docs, release process) but never
-share UI code or compromise a platform's own design language:
+**Status: v0.2.0-beta** — the first usable beta. See
+[docs/DESIGN.md](docs/DESIGN.md) for the plan,
+[docs/M0-FINDINGS.md](docs/M0-FINDINGS.md) for the kernel-interface findings,
+and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for measured performance.
 
-| Platform | Status | Stack |
-|---|---|---|
-| **macOS** | **v0.2.0-beta — shipping** | Swift 6, SwiftUI, native Apple frameworks only |
-| **Windows** | Roadmap only — not started | WinUI 3, Windows App SDK, C#, MVVM |
+## Features
 
-- **macOS app**: [apps/macos/](apps/macos/) — see its
-  [README](apps/macos/README.md) for features, install steps, and build
-  instructions.
-- **Windows app**: [apps/windows/](apps/windows/) — see its
-  [README](apps/windows/README.md) for the full roadmap. Nothing is
-  implemented yet; the folder exists so the eventual project has a home.
+**Menu bar** — live download/upload rates (compact or detailed), and a
+dropdown with big totals, a smoothed 60-second throughput graph, the top
+network-using apps (real icons, expandable to peer hosts), and a self-stats
+footer (RAM, CPU, peak ↓/↑).
 
-## Repository structure
+**Dashboard** (click the window icon in the dropdown) — a native, resizable
+window with a sidebar:
+- **Overview** — current & peak rates, today's usage, active interface,
+  active connections, NetPeek's own RAM/CPU, and a live throughput chart.
+- **Applications** — a sortable, searchable table of apps (download, upload,
+  total, last activity), each row expandable to its live connections
+  (hostname, IP, port, protocol, speed, bytes).
+- **Connections** — a live inspector of every flow: app, host, IP, port,
+  protocol, TCP state, up/down, total, and duration.
+- **History** — today's usage and a 24-hour throughput chart.
+- **Settings** — launch at login, update interval, units (Bytes/Bits/Mbps),
+  compact/detailed menu bar, show inactive apps, history retention, and the
+  per-app history sampling cadence.
 
-See [docs/REPOSITORY-STRUCTURE.md](docs/REPOSITORY-STRUCTURE.md) for the
-full layout and the reasoning behind it (in short: each platform's app —
-including its "Core" business logic — lives under `apps/<platform>/`, since
-neither Swift/Darwin nor C#/Win32 code is meaningfully shareable; `shared/`
-holds things that genuinely are platform-agnostic, like brand assets and
-release notes).
+## Installing the beta
 
+1. Open **NetPeek-0.2.0-beta.dmg** and drag **NetPeek.app** to **Applications**.
+2. NetPeek is signed to run locally but **not notarized** (no Apple Developer
+   account yet), so on first launch macOS Gatekeeper will warn about an
+   "unidentified developer." To allow it: **right-click NetPeek in
+   Applications → Open → Open**. You only need to do this once.
+   - If it was blocked from a download, you can also clear the quarantine:
+     `xattr -dr com.apple.quarantine /Applications/NetPeek.app`
+3. NetPeek runs in the **menu bar** (no Dock icon). Look for the live ↓/↑
+   rates; click them for the dropdown, and the window icon to open the
+   dashboard.
+
+No special permissions or admin rights are required — NetPeek reads network
+statistics through a public/kernel interface that needs no entitlement.
+
+To build the DMG yourself: `bash Scripts/make-dmg.sh`.
+
+## Layout
+
+- `Packages/NetPeekCore/` — UI-independent core (sampling, aggregation,
+  models) as a local Swift package. All logic lives and is unit-tested here.
+- `NetPeek/` — the SwiftUI app target (menu bar agent).
+- `NetPeek.xcodeproj` — app project; references NetPeekCore as a local package.
+- `docs/` — design doc, findings, per-milestone benchmarks.
+
+## Building & running the app
+
+```sh
+# Open in Xcode and Run, or from the command line:
+xcodebuild -project NetPeek.xcodeproj -scheme NetPeek -configuration Release build
 ```
-apps/        macos/ (shipping) and windows/ (roadmap) — independent native apps
-shared/      branding, docs, screenshots, release notes, appcast hosting
-website/     reserved, not yet built
-releases/    local staging mirror of GitHub Releases
-docs/        repo-wide docs: this structure, auto-update strategy,
-             release process, website download strategy
+
+NetPeek is a menu-bar-only agent (no dock icon): after launch, look for the
+live ↓/↑ rates in the menu bar and click them for the dropdown. Open
+Preferences from the gear icon in the dropdown.
+
+## Testing NetPeekCore
+
+```sh
+cd Packages/NetPeekCore
+swift test                 # with Xcode installed
+bash Scripts/run-tests.sh  # Command Line Tools fallback (no XCTest)
 ```
 
-## Cross-platform plans (not yet implemented)
+The live tests exercise the real kernel (generating loopback traffic and
+reading it back through ntstat); they require no root and no entitlement.
 
-- **Auto-update**: Sparkle 2 on macOS, Velopack on Windows — see
-  [docs/AUTO-UPDATE.md](docs/AUTO-UPDATE.md) for the recommendation and why
-  Velopack was chosen over Squirrel.Windows.
-- **Releases**: each tagged version ships a macOS DMG and (once it exists) a
-  Windows installer + portable ZIP from the same GitHub Release — see
-  [docs/RELEASE-PROCESS.md](docs/RELEASE-PROCESS.md).
-- **Website**: OS-detected download button with a manual override — see
-  [docs/WEBSITE-STRATEGY.md](docs/WEBSITE-STRATEGY.md).
+## Design principles
 
-## Design principles (both platforms)
-
-- Native frameworks only — no cross-platform UI toolkits, no shared
-  rendering code between platforms.
-- Each platform follows its own Human Interface Guidelines. A feature
-  shipping on both platforms should feel like two different teams built it
-  well, not one team's compromise.
-- Strict performance discipline — see each platform's own docs for its
-  specific budgets (the macOS app enforces < 20 MB RAM / < 0.5% idle CPU,
-  measured every milestone).
+- **Native Apple frameworks only** — Swift 6 strict concurrency, SwiftUI,
+  Observation, actors, async/await. SQLite via the OS `libsqlite3`.
+- **Strict performance budgets** — RAM < 20 MB, idle CPU < 0.5%, minimal
+  wakeups; measured after every milestone in
+  [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+- **Observe first** — v1 is a polished monitor; firewall/blocking is a
+  post-v1 milestone with its own design doc.

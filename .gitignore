@@ -6,12 +6,6 @@ DerivedData/
 *.xcworkspace/xcuserdata/
 .swiftpm/
 
-# Windows / .NET build artifacts (apps/windows, once it exists)
-bin/
-obj/
-.vs/
-*.user
-
 # Local editor / tooling state
 .claude/settings.local.json
 
@@ -19,9 +13,4 @@ obj/
 .DS_Store
 # AppleDouble files from non-native volumes
 ._*
-
-# Release binaries — staged under releases/ but not committed (see
-# docs/RELEASE-PROCESS.md); distributed via GitHub Releases instead.
 *.dmg
-*.exe
-*.zip
