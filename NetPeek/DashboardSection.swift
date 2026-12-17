@@ -6,6 +6,11 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     case applications
     case connections
     case history
+    case boost
+    case guardian
+    case diagnostics
+    case devices
+    case worldMap
     case settings
 
     var id: String { rawValue }
@@ -16,6 +21,11 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .applications: "Applications"
         case .connections: "Connections"
         case .history: "History"
+        case .boost: "Speed Boost"
+        case .guardian: "Data Saver & Focus"
+        case .diagnostics: "Diagnostics"
+        case .devices: "Devices"
+        case .worldMap: "World Map"
         case .settings: "Settings"
         }
     }
@@ -26,6 +36,11 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .applications: "app.badge"
         case .connections: "point.3.filled.connected.trianglepath.dotted"
         case .history: "chart.xyaxis.line"
+        case .boost: "bolt.horizontal.circle"
+        case .guardian: "leaf"
+        case .diagnostics: "stethoscope"
+        case .devices: "wifi.router"
+        case .worldMap: "globe.americas"
         case .settings: "gearshape"
         }
     }
@@ -36,19 +51,43 @@ enum DashboardSection: String, CaseIterable, Identifiable {
 /// a menu bar agent.
 enum DashboardWindow {
     static let id = "dashboard"
+    @MainActor private static var observing = false
 
     @MainActor static func didOpen() {
         NSApplication.shared.setActivationPolicy(.regular)
+        // Bring back a dashboard the user minimized earlier.
+        for window in NSApplication.shared.windows where window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
         NSApplication.shared.activate(ignoringOtherApps: true)
+        observeWindows()
     }
 
     @MainActor static func didClose() {
-        // Revert to agent only if no other regular windows remain.
+        updatePolicy(excluding: nil)
+    }
+
+    /// Leave the Dock as soon as no dashboard window is on screen: closed
+    /// or minimized both count as "gone".
+    @MainActor private static func updatePolicy(excluding closing: NSWindow?) {
         let hasVisibleWindow = NSApplication.shared.windows.contains {
-            $0.isVisible && $0.canBecomeMain
+            $0 !== closing && $0.isVisible && !$0.isMiniaturized && $0.canBecomeMain
         }
         if !hasVisibleWindow {
             NSApplication.shared.setActivationPolicy(.accessory)
+        }
+    }
+
+    @MainActor private static func observeWindows() {
+        guard !observing else { return }
+        observing = true
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated { updatePolicy(excluding: window) }
+        }
+        center.addObserver(forName: NSWindow.didMiniaturizeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { updatePolicy(excluding: nil) }
         }
     }
 }

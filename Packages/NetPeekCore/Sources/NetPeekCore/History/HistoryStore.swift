@@ -173,12 +173,24 @@ public actor HistoryStore {
     // MARK: - Queries
 
     /// System (or single-interface) throughput per bucket over a date range.
-    public func systemUsage(from: Date, to: Date, interface: String? = nil) throws -> [UsageBucket] {
+    ///
+    /// `bucketMinutes` rolls minute buckets up into coarser ones (e.g. 60 for
+    /// hourly, 1440 for daily) so a caller querying a long range — a week or a
+    /// month of retention — gets back a chart-sized number of points instead
+    /// of one row per minute. Rolling up is done in SQL (integer division on
+    /// the indexed `bucket` column), not by pulling every row into Swift.
+    /// `bucketMinutes` is internal, code-supplied (never user input), so it's
+    /// interpolated directly rather than bound — consistent with `prune(before:)`
+    /// below.
+    public func systemUsage(from: Date, to: Date, interface: String? = nil, bucketMinutes: Int64 = 1) throws -> [UsageBucket] {
+        let size = max(1, bucketMinutes)
         let sql = """
-            SELECT bucket, SUM(rx_bytes), SUM(tx_bytes) FROM sample_interface
+            SELECT (bucket / \(size)) * \(size) AS bucket_group,
+                   SUM(rx_bytes), SUM(tx_bytes)
+            FROM sample_interface
             WHERE bucket BETWEEN ? AND ?
             \(interface != nil ? "AND interface = ?" : "")
-            GROUP BY bucket ORDER BY bucket;
+            GROUP BY bucket_group ORDER BY bucket_group;
             """
         let stmt = try prepare(sql)
         defer { sqlite3_finalize(stmt) }
@@ -209,6 +221,15 @@ public actor HistoryStore {
         guard sqlite3_step(stmt) == SQLITE_ROW else { return (0, 0) }
         return (UInt64(bitPattern: sqlite3_column_int64(stmt, 0)),
                 UInt64(bitPattern: sqlite3_column_int64(stmt, 1)))
+    }
+
+    /// Start of the oldest recorded bucket, or nil if nothing is recorded yet.
+    public func earliestSample() throws -> Date? {
+        let stmt = try prepare("SELECT MIN(bucket) FROM sample_interface;")
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_step(stmt) == SQLITE_ROW,
+              sqlite3_column_type(stmt, 0) != SQLITE_NULL else { return nil }
+        return TimeBucket.start(of: sqlite3_column_int64(stmt, 0))
     }
 
     /// Distinct interfaces seen in the store.

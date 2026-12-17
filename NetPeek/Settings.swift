@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ServiceManagement
+import NetPeekCore
 
 /// User preferences, persisted to `UserDefaults`. `@Observable` so the menu
 /// bar, dropdown, and formatting react live when a preference changes.
@@ -36,12 +37,18 @@ final class Settings {
         case day = 1
         case week = 7
         case month = 30
+        case quarter = 90
+        case year = 365
+        case forever = 36_500
         var id: Int { rawValue }
         var label: String {
             switch self {
             case .day: "24 hours"
             case .week: "7 days"
             case .month: "30 days"
+            case .quarter: "90 days"
+            case .year: "1 year"
+            case .forever: "Forever"
             }
         }
     }
@@ -75,6 +82,70 @@ final class Settings {
         didSet { defaults.set(historySamplingInterval, forKey: Keys.historyCadence) }
     }
 
+    /// Data-plan limit with notifications at 80% and 100%.
+    var limitEnabled: Bool {
+        didSet { defaults.set(limitEnabled, forKey: Keys.limitEnabled) }
+    }
+    /// Limit in gigabytes (decimal, like ISPs bill).
+    var limitGB: Double {
+        didSet { defaults.set(limitGB, forKey: Keys.limitGB) }
+    }
+    var limitPeriod: UsageLimit.Period {
+        didSet { defaults.set(limitPeriod.rawValue, forKey: Keys.limitPeriod) }
+    }
+    /// Monthly: day of month (1–28). Weekly: weekday (1 = Sunday).
+    var limitResetDay: Int {
+        didSet { defaults.set(limitResetDay, forKey: Keys.limitResetDay) }
+    }
+    var usageLimit: UsageLimit? {
+        guard limitEnabled, limitGB > 0 else { return nil }
+        return UsageLimit(limitBytes: UInt64(limitGB * 1_000_000_000),
+                          period: limitPeriod, resetDay: limitResetDay)
+    }
+
+    /// Per-app data limits (alert when an app passes its limit in a period).
+    struct AppLimit: Codable, Hashable, Identifiable {
+        var executable: String
+        var name: String
+        var limitGB: Double
+        var id: String { executable }
+        var limitBytes: UInt64 { UInt64(limitGB * 1_000_000_000) }
+    }
+    var appLimits: [AppLimit] {
+        didSet { defaults.set(try? JSONEncoder().encode(appLimits), forKey: Keys.appLimits) }
+    }
+
+    /// Data Saver: warn about apps using lots of data in the background.
+    var dataSaverEnabled: Bool {
+        didSet { defaults.set(dataSaverEnabled, forKey: Keys.dataSaverEnabled) }
+    }
+    /// Background usage (MB per minute) that triggers a Data Saver warning.
+    var dataSaverThresholdMB: Int {
+        didSet { defaults.set(dataSaverThresholdMB, forKey: Keys.dataSaverThresholdMB) }
+    }
+    /// Focus: only the allowed apps should use the internet.
+    var focusEnabled: Bool {
+        didSet { defaults.set(focusEnabled, forKey: Keys.focusEnabled) }
+    }
+    /// Bundle IDs allowed to use the internet during Focus.
+    var focusAllowed: [String] {
+        didSet { defaults.set(focusAllowed, forKey: Keys.focusAllowed) }
+    }
+    /// Focus: quit other apps automatically instead of just warning.
+    var focusAutoQuit: Bool {
+        didSet { defaults.set(focusAutoQuit, forKey: Keys.focusAutoQuit) }
+    }
+
+    /// Check the release feed periodically.
+    var checkForUpdates: Bool {
+        didSet { defaults.set(checkForUpdates, forKey: Keys.checkForUpdates) }
+    }
+    /// Install patch (bug-fix) releases without asking. Bigger releases
+    /// always ask via a notification.
+    var autoInstallPatches: Bool {
+        didSet { defaults.set(autoInstallPatches, forKey: Keys.autoInstallPatches) }
+    }
+
     /// Reflects the real Login Items registration; toggling calls SMAppService.
     var launchAtLogin: Bool {
         didSet {
@@ -92,9 +163,22 @@ final class Settings {
         let storedInterval = defaults.object(forKey: Keys.updateInterval) as? Double
         self.updateInterval = Self.intervalOptions.contains(storedInterval ?? 0) ? storedInterval! : 1
         self.showInactiveApps = defaults.object(forKey: Keys.showInactiveApps) as? Bool ?? false
-        self.retention = Retention(rawValue: defaults.integer(forKey: Keys.retention)) ?? .day
+        self.retention = Retention(rawValue: defaults.integer(forKey: Keys.retention)) ?? .year
+        self.limitEnabled = defaults.bool(forKey: Keys.limitEnabled)
+        self.limitGB = defaults.object(forKey: Keys.limitGB) as? Double ?? 100
+        self.limitPeriod = UsageLimit.Period(rawValue: defaults.string(forKey: Keys.limitPeriod) ?? "") ?? .monthly
+        self.limitResetDay = defaults.object(forKey: Keys.limitResetDay) as? Int ?? 1
         let storedCadence = defaults.object(forKey: Keys.historyCadence) as? Double
         self.historySamplingInterval = Self.historyCadenceOptions.contains(storedCadence ?? 0) ? storedCadence! : 10
+        self.appLimits = (defaults.data(forKey: Keys.appLimits))
+            .flatMap { try? JSONDecoder().decode([AppLimit].self, from: $0) } ?? []
+        self.dataSaverEnabled = defaults.bool(forKey: Keys.dataSaverEnabled)
+        self.dataSaverThresholdMB = defaults.object(forKey: Keys.dataSaverThresholdMB) as? Int ?? 20
+        self.focusEnabled = defaults.bool(forKey: Keys.focusEnabled)
+        self.focusAllowed = defaults.stringArray(forKey: Keys.focusAllowed) ?? []
+        self.focusAutoQuit = defaults.bool(forKey: Keys.focusAutoQuit)
+        self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true
+        self.autoInstallPatches = defaults.object(forKey: Keys.autoInstallPatches) as? Bool ?? true
         self.launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
@@ -118,5 +202,17 @@ final class Settings {
         static let showInactiveApps = "showInactiveApps"
         static let retention = "retentionDays"
         static let historyCadence = "historySamplingInterval"
+        static let checkForUpdates = "checkForUpdates"
+        static let limitEnabled = "limitEnabled"
+        static let appLimits = "appLimits"
+        static let dataSaverEnabled = "dataSaverEnabled"
+        static let dataSaverThresholdMB = "dataSaverThresholdMB"
+        static let focusEnabled = "focusEnabled"
+        static let focusAllowed = "focusAllowed"
+        static let focusAutoQuit = "focusAutoQuit"
+        static let limitGB = "limitGB"
+        static let limitPeriod = "limitPeriod"
+        static let limitResetDay = "limitResetDay"
+        static let autoInstallPatches = "autoInstallPatches"
     }
 }

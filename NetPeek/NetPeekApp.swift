@@ -8,15 +8,25 @@ import SwiftUI
 @main
 struct NetPeekApp: App {
     @State private var model: AppModel
+    @State private var updater: UpdateController
 
     init() {
         let settings = Settings()
-        _model = State(initialValue: AppModel(settings: settings))
+        let model = AppModel(settings: settings)
+        let updater = UpdateController(settings: settings) { [weak model] in
+            guard let model else { return true }
+            return !model.isDropdownOpen && !model.isDashboardLive
+        }
+        updater.onQuitApp = { [weak model] bundleID in model?.appGuard.quit(bundleID: bundleID) }
+        updater.start()
+        _model = State(initialValue: model)
+        _updater = State(initialValue: updater)
     }
 
     var body: some Scene {
         MenuBarExtra {
             DropdownView(model: model)
+                .environment(updater)
         } label: {
             MenuBarLabelView(model: model)
         }
@@ -24,6 +34,7 @@ struct NetPeekApp: App {
 
         Window("NetPeek", id: DashboardWindow.id) {
             DashboardView(model: model)
+                .environment(updater)
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1120, height: 720)
@@ -32,6 +43,7 @@ struct NetPeekApp: App {
         // SwiftUI's Settings scene.
         SwiftUI.Settings {
             PreferencesView(settings: model.settings)
+                .environment(updater)
         }
     }
 }

@@ -81,6 +81,9 @@ final class AppModel {
 
     let settings: Settings
     let historyController: HistoryController
+    let limitMonitor: UsageLimitMonitor
+    /// Data Saver + Focus (warn / quit, no blocking).
+    let appGuard: AppGuard
 
     /// Set by the dropdown's appear/disappear; switches sampling depth.
     var isDropdownOpen = false {
@@ -109,6 +112,11 @@ final class AppModel {
 
     private let monitor = FlowMonitor()
     private let resolver = ProcessInfoResolver()
+
+    /// Display name for a process (used by the world map).
+    func appName(pid: pid_t) -> String {
+        resolver.identity(pid: pid, fallbackName: "pid \(pid)")?.displayName ?? "pid \(pid)"
+    }
     private let historyLimit = 60
     private let topProcessLimit = 8
     private let flushInterval: Double = 30      // durability flush cadence
@@ -128,6 +136,8 @@ final class AppModel {
     init(settings: Settings) {
         self.settings = settings
         self.historyController = HistoryController(settings: settings)
+        self.limitMonitor = UsageLimitMonitor(settings: settings, history: historyController)
+        self.appGuard = AppGuard(settings: settings)
     }
 
     // MARK: - Lifecycle
@@ -137,6 +147,7 @@ final class AppModel {
         samplingTask = Task { [weak self] in
             guard let self else { return }
             await self.historyController.start()
+            self.limitMonitor.start()
             do {
                 try await self.monitor.start()
             } catch {
@@ -173,6 +184,8 @@ final class AppModel {
                 sampleSelfStats()
                 let snapshot = try await monitor.sample()
                 apply(snapshot)
+                appGuard.observe(snapshot.processes)
+                lastGuardSampleTime = clock.now
                 if isDashboardLive {
                     updateLiveApps(snapshot)
                     liveConnections = await monitor.connections()
@@ -191,6 +204,8 @@ final class AppModel {
                 // only the menu bar rate reaches the UI (no window open).
                 let snapshot = try await monitor.sample()
                 updateSystemRates(rx: snapshot.systemRxRate, tx: snapshot.systemTxRate)
+                appGuard.observe(snapshot.processes)
+                lastGuardSampleTime = clock.now
                 buffer(snapshot.interfaceDeltas)
                 await flushHistory(apps: appSamples(from: snapshot))
                 lastAppSampleTime = clock.now
@@ -206,8 +221,15 @@ final class AppModel {
 
     private var appSampleDue: Bool {
         guard let last = lastAppSampleTime else { return true }
-        return seconds(since: last) >= settings.historySamplingInterval
+        if seconds(since: last) >= settings.historySamplingInterval { return true }
+        // Data Saver / Focus need per-app data at least every 5 s.
+        if appGuard.isActive {
+            guard let g = lastGuardSampleTime else { return true }
+            return seconds(since: g) >= 5
+        }
+        return false
     }
+    private var lastGuardSampleTime: ContinuousClock.Instant?
 
     private func buffer(_ deltas: [InterfaceUsageSample]) {
         for delta in deltas {

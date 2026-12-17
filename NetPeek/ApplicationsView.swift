@@ -10,7 +10,9 @@ struct ApplicationsView: View {
 
     @State private var search = ""
     @State private var activeOnly = false
-    @State private var sortOrder = [KeyPathComparator(\AppNode.totalRate, order: .reverse)]
+    @State private var sortOrder = [KeyPathComparator(\AppNode.totalBytes, order: .reverse)]
+    /// Today's saved usage per app (from history), keyed by executable.
+    @State private var today: [String: AppUsage] = [:]
 
     private var units: Settings.Units { model.settings.units }
 
@@ -29,8 +31,8 @@ struct ApplicationsView: View {
             }
             .width(min: 90, ideal: 110)
 
-            TableColumn("Total", value: \.totalBytes) { node in
-                Text(RateFormatting.memory(node.totalBytes))
+            TableColumn("Today", value: \.totalBytes) { node in
+                Text(node.totalBytes > 0 ? RateFormatting.bytes(node.totalBytes) : "—")
                     .font(.system(size: 12)).monospacedDigit()
                     .foregroundStyle(.secondary)
             }
@@ -60,6 +62,12 @@ struct ApplicationsView: View {
                 }
                 .toggleStyle(.button)
                 .help("Show only apps with current traffic")
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                await loadToday()
+                try? await Task.sleep(for: .seconds(15))
             }
         }
         .overlay {
@@ -148,20 +156,42 @@ struct ApplicationsView: View {
                         rxRate: conn.rxRate, txRate: conn.txRate,
                         totalBytes: conn.rxBytes &+ conn.txBytes,
                         lastActivity: nil,
-                        tooltip: "Received \(RateFormatting.memory(conn.rxBytes)) · Sent \(RateFormatting.memory(conn.txBytes))",
+                                tooltip: "Received \(RateFormatting.bytes(conn.rxBytes)) · Sent \(RateFormatting.bytes(conn.txBytes))",
                         children: nil)
                 }
+            let saved = today[app.identity.executable]?.totalBytes ?? 0
             return AppNode(
                 id: "a\(app.id)", kind: .app,
                 name: app.displayName, subtitle: nil, icon: app.icon,
                 protocolLabel: nil,
                 rxRate: app.rxRate, txRate: app.txRate,
-                totalBytes: app.totalBytes, lastActivity: app.lastActivity,
+                totalBytes: max(saved, app.totalBytes), lastActivity: app.lastActivity,
                 tooltip: app.identity.executable,
                 children: children.isEmpty ? nil : children)
         }
+        // Apps that used data earlier today but aren't running now.
+        if !activeOnly {
+            let live = Set(model.liveApps.map(\.identity.executable))
+            for usage in today.values where !live.contains(usage.identity.executable) {
+                if !search.isEmpty && !usage.identity.displayName.localizedCaseInsensitiveContains(search) { continue }
+                apps.append(AppNode(
+                    id: "h\(usage.identity.executable)", kind: .app,
+                    name: usage.identity.displayName, subtitle: nil,
+                    icon: AppIconView.icon(for: usage.identity),
+                    protocolLabel: nil, rxRate: 0, txRate: 0,
+                    totalBytes: usage.totalBytes, lastActivity: nil,
+                    tooltip: usage.identity.executable, children: nil))
+            }
+        }
         apps.sort(using: sortOrder)
         return apps
+    }
+
+    private func loadToday() async {
+        guard let store = model.historyController.store else { return }
+        let start = Calendar.current.startOfDay(for: .now)
+        guard let usage = try? await store.appUsage(from: start, to: .now, limit: 200) else { return }
+        today = Dictionary(usage.map { ($0.identity.executable, $0) }, uniquingKeysWith: { a, _ in a })
     }
 }
 

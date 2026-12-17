@@ -25,12 +25,17 @@ final class ProcessInfoResolver {
 
     private var cache: [pid_t: Resolved] = [:]
 
+    static let systemIdentity = AppIdentity(
+        executable: "/System/Library/Kernels/kernel", bundleID: nil,
+        displayName: "macOS & system services")
+
     func resolve(pid: pid_t, fallbackName: String) -> Resolved {
         if let cached = cache[pid] { return cached }
 
         let resolved: Resolved
         if pid == 0 {
-            resolved = Resolved(displayName: "System & other", icon: nil,
+            resolved = Resolved(displayName: "macOS & system services",
+                                icon: NSImage(named: NSImage.computerName),
                                 executable: nil, bundleID: nil)
         } else if let app = NSRunningApplication(processIdentifier: pid) {
             let name = app.localizedName ?? nonEmpty(fallbackName) ?? procName(pid) ?? "PID \(pid)"
@@ -48,7 +53,10 @@ final class ProcessInfoResolver {
     /// A stable `AppIdentity` for history, or nil for unattributed traffic
     /// (pid 0) or when no executable path can be determined.
     func identity(pid: pid_t, fallbackName: String) -> AppIdentity? {
-        guard pid != 0 else { return nil }
+        // Traffic the kernel handles itself (file sharing, Time Machine,
+        // AirDrop, network drives) has no owning process. Keep it under one
+        // stable identity so app totals add up to the interface totals.
+        guard pid != 0 else { return Self.systemIdentity }
         let resolved = resolve(pid: pid, fallbackName: fallbackName)
         guard let executable = resolved.executable else { return nil }
         return AppIdentity(

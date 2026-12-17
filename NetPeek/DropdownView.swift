@@ -1,181 +1,168 @@
 import SwiftUI
 import AppKit
 
-/// The menu bar dropdown: live totals, a throughput sparkline, the top
-/// network-using apps (expandable to their hosts), and a self-stats footer.
-/// Appearing/disappearing toggles the model's sampling depth so the
-/// expensive per-process query runs only while this is on screen.
+/// The menu bar dropdown.
+///
+/// Hierarchy: live speed (hero) + 60-second graph → data plan (only if set)
+/// → top apps → a quiet footer. Peaks and NetPeek's own RAM/CPU live in the
+/// dashboard, not here. Appearing/disappearing toggles the model's sampling
+/// depth so the per-process query runs only while this is on screen.
 struct DropdownView: View {
     @Bindable var model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @State private var showingSettings = false
 
     private var units: Settings.Units { model.settings.units }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
+        Group {
+            if showingSettings { settingsPage } else { mainPage }
+        }
+        .frame(width: Theme.dropdownWidth)
+        .onAppear { model.isDropdownOpen = true }
+        .onDisappear { model.isDropdownOpen = false; showingSettings = false }
+    }
+
+    // MARK: - Settings page (in place, no separate window)
+
+    private var settingsPage: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Space.s) {
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) { showingSettings = false }
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                }
+                .buttonStyle(.borderless)
+                Spacer()
+                Text("Settings").font(Theme.Typo.title)
+                Spacer()
+                Color.clear.frame(width: 50, height: 1)
+            }
+            .padding(Theme.Space.l)
+            Divider()
+            SettingsForm(settings: model.settings)
+                .frame(height: 460)
+        }
+        .transition(.move(edge: .trailing))
+    }
+
+    private var mainPage: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             header
-            totals
-            SparklineView(history: model.history)
-            Divider()
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                HeroRates(rx: model.systemRxRate, tx: model.systemTxRate, units: units, compact: true)
+                SparklineView(history: model.history, height: 56)
+            }
+            if model.limitMonitor.limit != nil { planBar }
+            if model.appGuard.isActive { guardStatus }
             topApps
-            Divider()
-            statsFooter
             footer
         }
         .padding(Theme.Space.l)
-        .frame(width: Theme.dropdownWidth)
-        .onAppear { model.isDropdownOpen = true }
-        .onDisappear { model.isDropdownOpen = false }
+        .transition(.move(edge: .leading))
     }
 
     // MARK: - Header
 
     private var header: some View {
         HStack(spacing: Theme.Space.s) {
-            Image(systemName: "network")
-                .foregroundStyle(Theme.download)
-            Text("NetPeek")
-                .font(.system(size: 13, weight: .semibold))
-            Spacer()
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 20, height: 20)
+            Text("NetPeek").font(Theme.Typo.title)
             if let status = model.statusMessage {
                 Text(status)
-                    .font(.system(size: 10))
+                    .font(Theme.Typo.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            Spacer()
             Button {
-                openWindow(id: DashboardWindow.id)
-                DashboardWindow.didOpen()
+                withAnimation(.snappy(duration: 0.2)) { showingSettings = true }
             } label: {
-                Image(systemName: "macwindow")
-                    .font(.system(size: 12))
+                Image(systemName: "gearshape").font(.system(size: 13))
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
-            .help("Open Dashboard")
-
-            SettingsLink {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 12))
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-            .help("Preferences")
+            .help("Settings")
         }
     }
 
-    // MARK: - Totals
+    // MARK: - Data Saver / Focus
 
-    private var totals: some View {
-        HStack(spacing: Theme.Space.m) {
-            RateStat(title: "Download", value: model.systemRxRate, units: units,
-                     symbol: Theme.downloadSymbol, color: Theme.download)
-            RateStat(title: "Upload", value: model.systemTxRate, units: units,
-                     symbol: Theme.uploadSymbol, color: Theme.upload)
+    private var guardStatus: some View {
+        let s = model.settings
+        let label = [s.dataSaverEnabled ? "Data Saver" : nil, s.focusEnabled ? "Focus" : nil]
+            .compactMap { $0 }.joined(separator: " + ")
+        let n = model.appGuard.offenders.count
+        return HStack(spacing: 6) {
+            Image(systemName: "leaf.fill").foregroundStyle(.green)
+            Text("\(label) on").font(Theme.Typo.label)
+            Spacer()
+            Text(n == 0 ? "All quiet" : "\(n) app\(n == 1 ? "" : "s") over the line")
+                .font(Theme.Typo.caption)
+                .foregroundStyle(n == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+        }
+    }
+
+    // MARK: - Data plan
+
+    private var planBar: some View {
+        let monitor = model.limitMonitor
+        let f = monitor.fractionUsed
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                MetricLabel(text: "Data plan", symbol: "gauge.with.dots.needle.33percent", tint: Theme.planTint(f))
+                Spacer()
+                Text("\(RateFormatting.bytes(monitor.usedBytes)) of \(RateFormatting.bytes(monitor.limit?.limitBytes ?? 0))")
+                    .font(Theme.Typo.label)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            ProgressView(value: min(f, 1)).tint(Theme.planTint(f))
         }
     }
 
     // MARK: - Top apps
 
     private var topApps: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text("Top Apps")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text("Using the network").font(Theme.Typo.label).foregroundStyle(.secondary)
             if model.topProcesses.isEmpty {
-                emptyState
+                Text(model.settings.showInactiveApps
+                     ? "Measuring network activity…"
+                     : "Nothing is using the network right now.")
+                    .font(Theme.Typo.body)
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, Theme.Space.m)
             } else {
-                ForEach(model.topProcesses) { process in
-                    ProcessRowView(process: process, units: units)
+                VStack(spacing: 2) {
+                    ForEach(model.topProcesses.prefix(6)) { process in
+                        ProcessRowView(process: process, units: units)
+                    }
                 }
             }
         }
-    }
-
-    private var emptyState: some View {
-        Text(model.settings.showInactiveApps
-             ? "Measuring network activity…"
-             : "No apps above 1 KB/s. Enable “Show inactive apps” in Preferences to see all.")
-            .font(.system(size: 11))
-            .foregroundStyle(.tertiary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.vertical, Theme.Space.s)
-    }
-
-    // MARK: - Stats footer
-
-    private var statsFooter: some View {
-        HStack(spacing: 0) {
-            statCell("RAM", RateFormatting.memory(model.ramBytes))
-            statCell("CPU", String(format: "%.1f%%", model.cpuPercent))
-            statCell("PEAK ↓", RateFormatting.rate(model.peakRxRate, units: units))
-            statCell("PEAK ↑", RateFormatting.rate(model.peakTxRate, units: units))
-        }
-        .padding(.vertical, Theme.Space.s)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func statCell(_ label: String, _ value: String) -> some View {
-        VStack(spacing: 2) {
-            Text(label)
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(.tertiary)
-            Text(value)
-                .font(.system(size: 11, weight: .medium))
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Footer
 
     private var footer: some View {
         HStack {
-            Text("NetPeek \(appVersion)")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+            Button("Open Dashboard") {
+                openWindow(id: DashboardWindow.id)
+                DashboardWindow.didOpen()
+            }
+            .buttonStyle(.borderless)
             Spacer()
             Button("Quit") { model.quit() }
                 .buttonStyle(.borderless)
-                .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }
-    }
-
-    private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-    }
-}
-
-/// A large, colored current-rate readout for the Download / Upload totals.
-private struct RateStat: View {
-    let title: String
-    let value: Double
-    let units: Settings.Units
-    let symbol: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Image(systemName: symbol)
-                    .font(.system(size: 9, weight: .bold))
-                Text(title.uppercased())
-                    .font(.system(size: 9, weight: .semibold))
-            }
-            .foregroundStyle(color)
-
-            Text(RateFormatting.rate(value, units: units))
-                .font(.system(size: 17, weight: .semibold))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Space.m)
-        .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: Theme.corner))
+        .font(Theme.Typo.label)
+        .padding(.top, Theme.Space.xs)
+        .overlay(alignment: .top) { Divider().offset(y: -Theme.Space.s) }
     }
 }

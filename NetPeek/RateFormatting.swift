@@ -28,6 +28,11 @@ enum RateFormatting {
         return String(format: "%.1f MB", mb)
     }
 
+    /// Data volume with an adaptive unit (KB…TB, decimal like data plans).
+    static func bytes(_ bytes: UInt64) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .decimal)
+    }
+
     // MARK: - Scaling
 
     private static func scale(_ bytesPerSecond: Double, units: Settings.Units) -> (value: Double, unit: String) {

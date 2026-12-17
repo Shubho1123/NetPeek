@@ -20,6 +20,17 @@
 		1F0000000000000000000209 /* DropdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000109 /* DropdownView.swift */; };
 		1F000000000000000000020A /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010A /* Settings.swift */; };
 		1F000000000000000000020B /* SelfStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010B /* SelfStats.swift */; };
+		1F0000000000000000000A94 /* GuardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000A93 /* GuardView.swift */; };
+		1F0000000000000000000A92 /* AppGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000A91 /* AppGuard.swift */; };
+		1F0000000000000000000F82 /* WorldMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000F81 /* WorldMapView.swift */; };
+		1F0000000000000000000E72 /* DevicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000E71 /* DevicesView.swift */; };
+		1F0000000000000000000D64 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000D63 /* DiagnosticsView.swift */; };
+		1F0000000000000000000D62 /* DiagnosticsController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000D61 /* DiagnosticsController.swift */; };
+		1F0000000000000000000C52 /* MonthlyReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000C51 /* MonthlyReportView.swift */; };
+		1F0000000000000000000B42 /* BoostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000B41 /* BoostView.swift */; };
+		1F0000000000000000000A32 /* UsageLimitMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000A31 /* UsageLimitMonitor.swift */; };
+		1F0000000000000000000A22 /* UpdatePublicKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000A21 /* UpdatePublicKey.swift */; };
+		1F0000000000000000000A12 /* UpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000A11 /* UpdateController.swift */; };
 		1F000000000000000000020C /* PreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010C /* PreferencesView.swift */; };
 		1F000000000000000000020D /* HistoryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010D /* HistoryController.swift */; };
 		1F000000000000000000020E /* SettingsForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010E /* SettingsForm.swift */; };
@@ -48,6 +59,17 @@
 		1F0000000000000000000109 /* DropdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropdownView.swift; sourceTree = "<group>"; };
 		1F000000000000000000010A /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		1F000000000000000000010B /* SelfStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfStats.swift; sourceTree = "<group>"; };
+		1F0000000000000000000A93 /* GuardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000A91 /* AppGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGuard.swift; sourceTree = "<group>"; };
+		1F0000000000000000000F81 /* WorldMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldMapView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000E71 /* DevicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicesView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000D63 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000D61 /* DiagnosticsController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsController.swift; sourceTree = "<group>"; };
+		1F0000000000000000000C51 /* MonthlyReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyReportView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000B41 /* BoostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoostView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000A31 /* UsageLimitMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageLimitMonitor.swift; sourceTree = "<group>"; };
+		1F0000000000000000000A21 /* UpdatePublicKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdatePublicKey.swift; sourceTree = "<group>"; };
+		1F0000000000000000000A11 /* UpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateController.swift; sourceTree = "<group>"; };
 		1F000000000000000000010C /* PreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesView.swift; sourceTree = "<group>"; };
 		1F000000000000000000010D /* HistoryController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryController.swift; sourceTree = "<group>"; };
 		1F000000000000000000010E /* SettingsForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsForm.swift; sourceTree = "<group>"; };
@@ -103,6 +125,17 @@
 				1F0000000000000000000109 /* DropdownView.swift */,
 				1F000000000000000000010A /* Settings.swift */,
 				1F000000000000000000010B /* SelfStats.swift */,
+				1F0000000000000000000A93 /* GuardView.swift */,
+				1F0000000000000000000A91 /* AppGuard.swift */,
+				1F0000000000000000000F81 /* WorldMapView.swift */,
+				1F0000000000000000000E71 /* DevicesView.swift */,
+				1F0000000000000000000D63 /* DiagnosticsView.swift */,
+				1F0000000000000000000D61 /* DiagnosticsController.swift */,
+				1F0000000000000000000C51 /* MonthlyReportView.swift */,
+				1F0000000000000000000B41 /* BoostView.swift */,
+				1F0000000000000000000A31 /* UsageLimitMonitor.swift */,
+				1F0000000000000000000A21 /* UpdatePublicKey.swift */,
+				1F0000000000000000000A11 /* UpdateController.swift */,
 				1F000000000000000000010C /* PreferencesView.swift */,
 				1F000000000000000000010D /* HistoryController.swift */,
 				1F000000000000000000010E /* SettingsForm.swift */,
@@ -206,6 +239,17 @@
 				1F0000000000000000000209 /* DropdownView.swift in Sources */,
 				1F000000000000000000020A /* Settings.swift in Sources */,
 				1F000000000000000000020B /* SelfStats.swift in Sources */,
+				1F0000000000000000000A94 /* GuardView.swift in Sources */,
+				1F0000000000000000000A92 /* AppGuard.swift in Sources */,
+				1F0000000000000000000F82 /* WorldMapView.swift in Sources */,
+				1F0000000000000000000E72 /* DevicesView.swift in Sources */,
+				1F0000000000000000000D64 /* DiagnosticsView.swift in Sources */,
+				1F0000000000000000000D62 /* DiagnosticsController.swift in Sources */,
+				1F0000000000000000000C52 /* MonthlyReportView.swift in Sources */,
+				1F0000000000000000000B42 /* BoostView.swift in Sources */,
+				1F0000000000000000000A32 /* UsageLimitMonitor.swift in Sources */,
+				1F0000000000000000000A22 /* UpdatePublicKey.swift in Sources */,
+				1F0000000000000000000A12 /* UpdateController.swift in Sources */,
 				1F000000000000000000020C /* PreferencesView.swift in Sources */,
 				1F000000000000000000020D /* HistoryController.swift in Sources */,
 				1F000000000000000000020E /* SettingsForm.swift in Sources */,
@@ -277,7 +321,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = K9HUGBGVFX;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
@@ -288,7 +332,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.netpeek.NetPeek;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -305,7 +349,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = K9HUGBGVFX;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
@@ -316,7 +360,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.netpeek.NetPeek;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

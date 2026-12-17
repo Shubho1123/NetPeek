@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The dashboard's at-a-glance screen: live rates, peaks, today's usage,
-/// active interface/connections, and a live throughput chart. Live values
-/// come from `AppModel`; today's totals are queried from history.
+/// The dashboard's at-a-glance screen.
+///
+/// Hierarchy: live speed + live chart (hero) → today / data plan /
+/// connections (supporting) → peaks, interface, NetPeek's own footprint
+/// (details, small).
 struct OverviewView: View {
     @Bindable var model: AppModel
 
@@ -10,84 +12,82 @@ struct OverviewView: View {
     @State private var todayTx: UInt64 = 0
 
     private var units: Settings.Units { model.settings.units }
-
-    private let columns = [GridItem(.adaptive(minimum: 210), spacing: 14)]
+    private var limit: UsageLimitMonitor { model.limitMonitor }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                LazyVGrid(columns: columns, spacing: 14) {
-                    DashboardStatCard(
-                        title: "Current Download",
-                        value: RateFormatting.rate(model.systemRxRate, units: units),
-                        symbol: Theme.downloadSymbol, tint: Theme.download)
-                    DashboardStatCard(
-                        title: "Current Upload",
-                        value: RateFormatting.rate(model.systemTxRate, units: units),
-                        symbol: Theme.uploadSymbol, tint: Theme.upload)
-                    DashboardStatCard(
-                        title: "Peak Download",
-                        value: RateFormatting.rate(model.peakRxRate, units: units),
-                        symbol: "arrow.down.to.line", tint: Theme.download)
-                    DashboardStatCard(
-                        title: "Peak Upload",
-                        value: RateFormatting.rate(model.peakTxRate, units: units),
-                        symbol: "arrow.up.to.line", tint: Theme.upload)
-                    DashboardStatCard(
-                        title: "Today ↓",
-                        value: RateFormatting.memory(todayRx),
-                        subtitle: "↑ \(RateFormatting.memory(todayTx))",
-                        symbol: "calendar", tint: .teal)
-                    DashboardStatCard(
-                        title: "Active Interface",
-                        value: model.activeInterface ?? "—",
-                        subtitle: "Primary network link",
-                        symbol: "wifi", tint: .indigo)
-                    DashboardStatCard(
-                        title: "Active Connections",
-                        value: "\(model.activeConnectionCount)",
-                        subtitle: "Live flows",
-                        symbol: "point.3.filled.connected.trianglepath.dotted", tint: .purple)
-                    DashboardStatCard(
-                        title: "NetPeek Memory",
-                        value: RateFormatting.memory(model.ramBytes),
-                        subtitle: String(format: "CPU %.1f%%", model.cpuPercent),
-                        symbol: "cpu", tint: .green)
-                }
-
-                chartCard
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                hero
+                supporting
+                details
             }
-            .padding(20)
+            .padding(Theme.Space.xl)
+            .frame(maxWidth: 1100, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
         .background(.background)
         .task { await refreshLoop() }
     }
 
-    private var chartCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Live Throughput")
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-                legendDot(Theme.download, "Download")
-                legendDot(Theme.upload, "Upload")
-            }
-            SparklineView(history: model.history, height: 160)
+    // MARK: - Hero
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            HeroRates(rx: model.systemRxRate, tx: model.systemTxRate, units: units)
+            SparklineView(history: model.history, height: 180)
+            Text("Last 60 seconds")
+                .font(Theme.Typo.caption)
+                .foregroundStyle(.tertiary)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(.separator.opacity(0.5), lineWidth: 0.5))
+        .surface(padding: Theme.Space.xl)
     }
 
-    private func legendDot(_ color: Color, _ label: String) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 7, height: 7)
-            Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
+    // MARK: - Supporting
+
+    private var supporting: some View {
+        HStack(spacing: Theme.Space.m) {
+            DashboardStatCard(
+                title: "Today",
+                value: RateFormatting.bytes(todayRx &+ todayTx),
+                subtitle: "↓ \(RateFormatting.bytes(todayRx))   ↑ \(RateFormatting.bytes(todayTx))",
+                symbol: "calendar")
+            if let plan = limit.limit {
+                DashboardStatCard(
+                    title: "Data Plan",
+                    value: limit.fractionUsed.formatted(.percent.precision(.fractionLength(0))),
+                    subtitle: "\(RateFormatting.bytes(limit.usedBytes)) of \(RateFormatting.bytes(plan.limitBytes))",
+                    symbol: "gauge.with.dots.needle.33percent",
+                    tint: Theme.planTint(limit.fractionUsed))
+            }
+            DashboardStatCard(
+                title: "Connections",
+                value: "\(model.activeConnectionCount)",
+                subtitle: "Open right now",
+                symbol: "point.3.connected.trianglepath.dotted")
         }
     }
+
+    // MARK: - Details
+
+    private var details: some View {
+        HStack(spacing: Theme.Space.xl) {
+            detail("Peak download", RateFormatting.rate(model.peakRxRate, units: units))
+            detail("Peak upload", RateFormatting.rate(model.peakTxRate, units: units))
+            detail("Network", model.activeInterface ?? "—")
+            Spacer()
+            detail("NetPeek uses", "\(RateFormatting.memory(model.ramBytes)) · \(String(format: "%.1f%% CPU", model.cpuPercent))")
+        }
+        .padding(.horizontal, Theme.Space.xs)
+    }
+
+    private func detail(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(Theme.Typo.caption).foregroundStyle(.tertiary)
+            Text(value).font(Theme.Typo.body).monospacedDigit().foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Data
 
     private func refreshLoop() async {
         while !Task.isCancelled {
