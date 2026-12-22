@@ -9,6 +9,15 @@
 /* Begin PBXBuildFile section */
 		1F0000000000000000000012 /* NetPeekCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1F0000000000000000000011 /* NetPeekCore */; };
 		1F0000000000000000000014 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000013 /* Assets.xcassets */; };
+		1F0000000000000000000D02 /* device-makers.txt in Resources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000D01 /* device-makers.txt */; };
+		1F0000000000000000000D42 /* world-map.json in Resources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000D41 /* world-map.json */; };
+		1F0000000000000000000D22 /* RouterSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000D21 /* RouterSession.swift */; };
+		1F0000000000000000000E32 /* DataToolsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000E31 /* DataToolsSection.swift */; };
+		1F0000000000000000000E22 /* InsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000E21 /* InsightsView.swift */; };
+		1F0000000000000000000E12 /* PhoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000E11 /* PhoneView.swift */; };
+		1F0000000000000000000E02 /* SyncController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000E01 /* SyncController.swift */; };
+		1F0000000000000000000D32 /* WorldCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000D31 /* WorldCanvas.swift */; };
+		1F0000000000000000000D12 /* DevicesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000D11 /* DevicesController.swift */; };
 		1F0000000000000000000201 /* NetPeekApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000101 /* NetPeekApp.swift */; };
 		1F0000000000000000000202 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000102 /* AppModel.swift */; };
 		1F0000000000000000000203 /* ProcessInfoResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000103 /* ProcessInfoResolver.swift */; };
@@ -20,6 +29,9 @@
 		1F0000000000000000000209 /* DropdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000109 /* DropdownView.swift */; };
 		1F000000000000000000020A /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010A /* Settings.swift */; };
 		1F000000000000000000020B /* SelfStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F000000000000000000010B /* SelfStats.swift */; };
+		1F0000000000000000000C22 /* BrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000C21 /* BrowserView.swift */; };
+		1F0000000000000000000C12 /* BrowserModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000C11 /* BrowserModel.swift */; };
+		1F0000000000000000000C02 /* BoostController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000C01 /* BoostController.swift */; };
 		1F0000000000000000000A94 /* GuardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000A93 /* GuardView.swift */; };
 		1F0000000000000000000A92 /* AppGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000A91 /* AppGuard.swift */; };
 		1F0000000000000000000F82 /* WorldMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000F81 /* WorldMapView.swift */; };
@@ -47,6 +59,15 @@
 /* Begin PBXFileReference section */
 		1F0000000000000000000005 /* NetPeek.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NetPeek.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1F0000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1F0000000000000000000D01 /* device-makers.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "device-makers.txt"; sourceTree = "<group>"; };
+		1F0000000000000000000D41 /* world-map.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "world-map.json"; sourceTree = "<group>"; };
+		1F0000000000000000000D21 /* RouterSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouterSession.swift; sourceTree = "<group>"; };
+		1F0000000000000000000E31 /* DataToolsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataToolsSection.swift; sourceTree = "<group>"; };
+		1F0000000000000000000E21 /* InsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000E11 /* PhoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000E01 /* SyncController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncController.swift; sourceTree = "<group>"; };
+		1F0000000000000000000D31 /* WorldCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldCanvas.swift; sourceTree = "<group>"; };
+		1F0000000000000000000D11 /* DevicesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicesController.swift; sourceTree = "<group>"; };
 		1F0000000000000000000015 /* NetPeek.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NetPeek.entitlements; sourceTree = "<group>"; };
 		1F0000000000000000000101 /* NetPeekApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetPeekApp.swift; sourceTree = "<group>"; };
 		1F0000000000000000000102 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
@@ -59,6 +80,9 @@
 		1F0000000000000000000109 /* DropdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropdownView.swift; sourceTree = "<group>"; };
 		1F000000000000000000010A /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		1F000000000000000000010B /* SelfStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfStats.swift; sourceTree = "<group>"; };
+		1F0000000000000000000C21 /* BrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserView.swift; sourceTree = "<group>"; };
+		1F0000000000000000000C11 /* BrowserModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserModel.swift; sourceTree = "<group>"; };
+		1F0000000000000000000C01 /* BoostController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoostController.swift; sourceTree = "<group>"; };
 		1F0000000000000000000A93 /* GuardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardView.swift; sourceTree = "<group>"; };
 		1F0000000000000000000A91 /* AppGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGuard.swift; sourceTree = "<group>"; };
 		1F0000000000000000000F81 /* WorldMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldMapView.swift; sourceTree = "<group>"; };
@@ -125,6 +149,9 @@
 				1F0000000000000000000109 /* DropdownView.swift */,
 				1F000000000000000000010A /* Settings.swift */,
 				1F000000000000000000010B /* SelfStats.swift */,
+				1F0000000000000000000C21 /* BrowserView.swift */,
+				1F0000000000000000000C11 /* BrowserModel.swift */,
+				1F0000000000000000000C01 /* BoostController.swift */,
 				1F0000000000000000000A93 /* GuardView.swift */,
 				1F0000000000000000000A91 /* AppGuard.swift */,
 				1F0000000000000000000F81 /* WorldMapView.swift */,
@@ -148,6 +175,15 @@
 				1F0000000000000000000115 /* ConnectionsView.swift */,
 				1F0000000000000000000116 /* HistoryView.swift */,
 				1F0000000000000000000013 /* Assets.xcassets */,
+				1F0000000000000000000D01 /* device-makers.txt */,
+				1F0000000000000000000D41 /* world-map.json */,
+				1F0000000000000000000D11 /* DevicesController.swift */,
+				1F0000000000000000000D21 /* RouterSession.swift */,
+				1F0000000000000000000E31 /* DataToolsSection.swift */,
+				1F0000000000000000000E21 /* InsightsView.swift */,
+				1F0000000000000000000E11 /* PhoneView.swift */,
+				1F0000000000000000000E01 /* SyncController.swift */,
+				1F0000000000000000000D31 /* WorldCanvas.swift */,
 				1F0000000000000000000015 /* NetPeek.entitlements */,
 			);
 			path = NetPeek;
@@ -218,6 +254,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				1F0000000000000000000014 /* Assets.xcassets in Resources */,
+				1F0000000000000000000D02 /* device-makers.txt in Resources */,
+				1F0000000000000000000D42 /* world-map.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -239,6 +277,16 @@
 				1F0000000000000000000209 /* DropdownView.swift in Sources */,
 				1F000000000000000000020A /* Settings.swift in Sources */,
 				1F000000000000000000020B /* SelfStats.swift in Sources */,
+				1F0000000000000000000D12 /* DevicesController.swift in Sources */,
+				1F0000000000000000000D22 /* RouterSession.swift in Sources */,
+				1F0000000000000000000E32 /* DataToolsSection.swift in Sources */,
+				1F0000000000000000000E22 /* InsightsView.swift in Sources */,
+				1F0000000000000000000E12 /* PhoneView.swift in Sources */,
+				1F0000000000000000000E02 /* SyncController.swift in Sources */,
+				1F0000000000000000000D32 /* WorldCanvas.swift in Sources */,
+				1F0000000000000000000C22 /* BrowserView.swift in Sources */,
+				1F0000000000000000000C12 /* BrowserModel.swift in Sources */,
+				1F0000000000000000000C02 /* BoostController.swift in Sources */,
 				1F0000000000000000000A94 /* GuardView.swift in Sources */,
 				1F0000000000000000000A92 /* AppGuard.swift in Sources */,
 				1F0000000000000000000F82 /* WorldMapView.swift in Sources */,
@@ -321,18 +369,19 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = K9HUGBGVFX;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "NetPeek-Info.plist";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.netpeek.NetPeek;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -349,18 +398,19 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = K9HUGBGVFX;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "NetPeek-Info.plist";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.netpeek.NetPeek;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

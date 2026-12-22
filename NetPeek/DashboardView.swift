@@ -14,6 +14,7 @@ struct DashboardView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(DashboardSection.allCases, selection: $selection) { section in
                 Label(section.title, systemImage: section.symbol)
+                    .badge(section == .boost ? model.boost.list.pending.count : 0)
                     .tag(section)
             }
             .safeAreaInset(edge: .bottom) { sidebarSpeed }
@@ -41,18 +42,30 @@ struct DashboardView: View {
             ConnectionsView(model: model)
         case .history:
             HistoryView(model: model, limitMonitor: model.limitMonitor)
+        case .insights:
+            InsightsView(store: model.historyController.store)
+        case .phone:
+            PhoneView(sync: model.sync, store: model.historyController.store)
         case .boost:
-            BoostView(units: model.settings.units)
+            BoostView(boost: model.boost) { url in
+                model.browser.open(url)
+                selection = .browser
+            }
+        case .browser:
+            BrowserView(browser: model.browser) { selection = .boost }
         case .diagnostics:
-            DiagnosticsView()
+            DiagnosticsView(store: model.historyController.store)
         case .devices:
-            DevicesView()
+            DevicesView(controller: model.devices) { url in
+                model.browser.open(url)
+                selection = .browser
+            }
         case .guardian:
             GuardView(model: model)
         case .worldMap:
             WorldMapView(model: model)
         case .settings:
-            SettingsForm(settings: model.settings)
+            SettingsForm(settings: model.settings, history: model.historyController)
         }
     }
 

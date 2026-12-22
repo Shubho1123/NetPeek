@@ -108,7 +108,7 @@ struct MonthlyReportView: View {
         let p = try? await store.totalUsage(from: prevStart, to: monthStart.addingTimeInterval(-1))
         total = (t?.rxBytes ?? 0) &+ (t?.txBytes ?? 0)
         previous = (p?.rxBytes ?? 0) &+ (p?.txBytes ?? 0)
-        days = (try? await store.systemUsage(from: monthStart, to: monthEnd, bucketMinutes: 1440)) ?? []
+        days = (try? await store.usage(from: monthStart, to: monthEnd, by: .day)) ?? []
         apps = (try? await store.appUsage(from: monthStart, to: monthEnd, limit: 6)) ?? []
     }
 

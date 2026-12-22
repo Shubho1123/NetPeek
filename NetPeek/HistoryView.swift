@@ -28,13 +28,14 @@ struct HistoryView: View {
     @State private var earliest: Date?
     @State private var bounds: (from: Date, to: Date) = (.now, .now)
     @State private var showingReport = false
+    @State private var detail: AppIdentity?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 summaryRow
-                if limitMonitor.limit != nil { LimitCard(monitor: limitMonitor) }
+                if limitMonitor.limit != nil { LimitCard(monitor: limitMonitor, settings: model.settings) }
                 chartCard
                 appsCard
             }
@@ -43,6 +44,9 @@ struct HistoryView: View {
             .frame(maxWidth: .infinity)
         }
         .background(.background)
+        .sheet(item: $detail) { app in
+            if let store = model.historyController.store { AppDetailSheet(store: store, app: app) }
+        }
         .task(id: queryKey) { await refreshLoop() }
     }
 
@@ -144,27 +148,18 @@ struct HistoryView: View {
     }
 
     /// Bucket size for the span shown, keeping ~24–200 bars on screen.
-    private var bucketMinutes: Int64 {
-        let days = bounds.to.timeIntervalSince(bounds.from) / 86_400
-        switch days {
-        case ..<2: return 60                // hourly
-        case ..<120: return 24 * 60         // daily
-        default: return 7 * 24 * 60         // weekly
-        }
-    }
-
     private var chartUnit: Calendar.Component {
-        switch bucketMinutes {
-        case 60: .hour
-        case 1440: .day
+        switch bounds.to.timeIntervalSince(bounds.from) / 86_400 {
+        case ..<2: .hour
+        case ..<120: .day
         default: .weekOfYear
         }
     }
 
     private var bucketCaption: String {
-        switch bucketMinutes {
-        case 60: "Per hour"
-        case 1440: "Per day"
+        switch chartUnit {
+        case .hour: "Per hour"
+        case .day: "Per day"
         default: "Per week"
         }
     }
@@ -197,6 +192,10 @@ struct HistoryView: View {
                                     .tint(Theme.download)
                             }
                             AppLimitButton(settings: model.settings, identity: app.identity)
+                            Button { detail = app.identity } label: { Image(systemName: "chart.bar") }
+                                .buttonStyle(.borderless)
+                                .help("See this app's last 30 days")
+                                .accessibilityLabel("Details for \(app.identity.displayName)")
                         }
                     }
                 }
@@ -235,7 +234,7 @@ struct HistoryView: View {
         }
         bounds = (from, to)
 
-        async let series = store.systemUsage(from: from, to: to, bucketMinutes: bucketMinutes)
+        async let series = store.usage(from: from, to: to, by: chartUnit)
         async let totals = store.totalUsage(from: from, to: to)
         async let apps = store.appUsage(from: from, to: to, limit: 8)
         buckets = (try? await series) ?? []
@@ -249,6 +248,7 @@ struct HistoryView: View {
 /// Data-plan progress: used vs. limit, with reset date.
 struct LimitCard: View {
     let monitor: UsageLimitMonitor
+    var settings: Settings?
 
     var body: some View {
         if let limit = monitor.limit {
@@ -270,6 +270,11 @@ struct LimitCard: View {
                             .foregroundStyle(tint)
                     }
                     ProgressView(value: min(f, 1)).tint(tint)
+                    if let settings, settings.planPrice > 0, monitor.usedBytes >= 1_000_000_000 {
+                        let perGB = settings.planPrice / (Double(monitor.usedBytes) / 1e9)
+                        Text("So far that's \(settings.planCurrency)\(perGB.formatted(.number.precision(.fractionLength(0...2)))) per GB.")
+                            .font(Theme.Typo.caption).foregroundStyle(.secondary)
+                    }
                     if let forecast = monitor.forecast {
                         Text(forecastText(forecast, limit: limit))
                             .font(Theme.Typo.caption)
@@ -392,4 +397,8 @@ struct AppLimitButton: View {
             .frame(width: 280)
         }
     }
+}
+
+extension AppIdentity: @retroactive Identifiable {
+    public var id: String { executable }
 }

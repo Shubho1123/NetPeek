@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSLocationUsageDescription</key>
+	<string>NetPeek shows where you are on its World Map. Your location stays on this Mac.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>NetPeek shows where you are on its World Map. Your location stays on this Mac.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>NetPeek looks for the devices on your Wi-Fi to list them on the Devices page, and to sync with your phone.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_netpeek._tcp</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

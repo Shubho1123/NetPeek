@@ -6,7 +6,10 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     case applications
     case connections
     case history
+    case insights
+    case phone
     case boost
+    case browser
     case guardian
     case diagnostics
     case devices
@@ -21,7 +24,10 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .applications: "Applications"
         case .connections: "Connections"
         case .history: "History"
+        case .insights: "Insights"
+        case .phone: "Phone"
         case .boost: "Speed Boost"
+        case .browser: "Browser"
         case .guardian: "Data Saver & Focus"
         case .diagnostics: "Diagnostics"
         case .devices: "Devices"
@@ -36,7 +42,10 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .applications: "app.badge"
         case .connections: "point.3.filled.connected.trianglepath.dotted"
         case .history: "chart.xyaxis.line"
+        case .insights: "sparkles"
+        case .phone: "iphone"
         case .boost: "bolt.horizontal.circle"
+        case .browser: "safari"
         case .guardian: "leaf"
         case .diagnostics: "stethoscope"
         case .devices: "wifi.router"

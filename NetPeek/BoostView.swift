@@ -1,151 +1,37 @@
-import Network
 import NetPeekCore
-import Observation
+import QuickLook
 import SwiftUI
-import SystemConfiguration
-
-/// Drives the Speed Boost screen: finds the Mac's internet connections and
-/// runs multi-link downloads into ~/Downloads.
-@MainActor
-@Observable
-final class BoostController {
-
-    struct Link: Identifiable, Equatable {
-        let id: String          // BSD name, e.g. en0
-        let name: String        // "Wi-Fi", "Ethernet", "iPhone USB"
-        let symbol: String
-        let interface: NWInterface
-        static func == (a: Link, b: Link) -> Bool { a.id == b.id }
-    }
-
-    enum Phase: Equatable {
-        case idle
-        case downloading
-        case finished(URL)
-        case failed(String)
-    }
-
-    private(set) var links: [Link] = []
-    var enabled: Set<String> = []
-    var urlText = ""
-    private(set) var phase: Phase = .idle
-    private(set) var progress: MultiLinkDownloader.Progress?
-    private var downloader: MultiLinkDownloader?
-    private var task: Task<Void, Never>?
-
-    func refreshLinks() async {
-        let found = await NetworkLinks.current()
-        let names = Self.displayNames()
-        let new = found.map { iface in
-            Link(id: iface.name,
-                 name: names[iface.name] ?? iface.name,
-                 symbol: Self.symbol(for: iface.type),
-                 interface: iface)
-        }
-        // New links start enabled; keep the user's choices for known ones.
-        for link in new where !links.contains(link) { enabled.insert(link.id) }
-        links = new
-    }
-
-    var activeLinks: [Link] { links.filter { enabled.contains($0.id) } }
-
-    var canStart: Bool {
-        phase != .downloading && !activeLinks.isEmpty && Self.parse(urlText) != nil
-    }
-
-    func start() {
-        guard let url = Self.parse(urlText) else { return }
-        let chosen = activeLinks
-        let destination = Self.destination(for: url)
-        phase = .downloading
-        progress = nil
-        let downloader = MultiLinkDownloader(links: chosen.map(\.interface)) { p in
-            Task { @MainActor [weak self] in self?.progress = p }
-        }
-        self.downloader = downloader
-        task = Task {
-            do {
-                try await downloader.download(url, to: destination)
-                phase = .finished(destination)
-            } catch {
-                try? FileManager.default.removeItem(at: destination)
-                phase = .failed((error as? MultiLinkDownloader.Failure)?.description
-                                ?? "The download failed. Check the link and try again.")
-            }
-        }
-    }
-
-    func cancel() {
-        Task { await downloader?.cancel() }
-    }
-
-    func linkName(_ id: String) -> String {
-        links.first { $0.id == id }?.name ?? id
-    }
-
-    // MARK: - Helpers
-
-    private static func parse(_ text: String) -> URL? {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: t), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-              url.host != nil else { return nil }
-        return url
-    }
-
-    private static func destination(for url: URL) -> URL {
-        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-        let base = url.lastPathComponent.isEmpty || url.lastPathComponent == "/" ? "download" : url.lastPathComponent
-        var candidate = downloads.appendingPathComponent(base)
-        var n = 2
-        let stem = (base as NSString).deletingPathExtension
-        let ext = (base as NSString).pathExtension
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = downloads.appendingPathComponent(ext.isEmpty ? "\(stem) \(n)" : "\(stem) \(n).\(ext)")
-            n += 1
-        }
-        return candidate
-    }
-
-    /// BSD name → the name shown in System Settings ("Wi-Fi", "iPhone USB").
-    private static func displayNames() -> [String: String] {
-        var result: [String: String] = [:]
-        guard let all = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] else { return result }
-        for iface in all {
-            if let bsd = SCNetworkInterfaceGetBSDName(iface) as String?,
-               let name = SCNetworkInterfaceGetLocalizedDisplayName(iface) as String? {
-                result[bsd] = name
-            }
-        }
-        return result
-    }
-
-    private static func symbol(for type: NWInterface.InterfaceType) -> String {
-        switch type {
-        case .wifi: "wifi"
-        case .wiredEthernet: "cable.connector"
-        case .cellular: "iphone"
-        default: "network"
-        }
-    }
-}
 
 /// The Speed Boost screen.
 struct BoostView: View {
-    @State private var boost = BoostController()
-    let units: Settings.Units
+    @Bindable var boost: BoostController
+    let openInBrowser: (URL) -> Void
+    @State private var toRemove: DownloadItem?
+    @State private var preview: URL?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 intro
                 linksCard
-                downloadCard
+                addCard
+                if !boost.list.pending.isEmpty || !boost.pageDownloads.isEmpty { queueCard }
+                historyCard
             }
             .padding(Theme.Space.xl)
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .background(.background)
+        .quickLookPreview($preview)
+        .alert("Speed Boost", isPresented: Binding(get: { boost.notice != nil }, set: { if !$0 { boost.notice = nil } })) {
+        } message: { Text(boost.notice ?? "") }
+        .confirmationDialog("Remove this download?", isPresented: Binding(
+            get: { toRemove != nil }, set: { if !$0 { toRemove = nil } }), presenting: toRemove) { item in
+            Button("Remove", role: .destructive) { boost.remove(item.id) }
+        } message: { item in
+            Text("The \(RateFormatting.bytes(item.receivedBytes)) of “\(item.title)” downloaded so far will be deleted. This can't be undone.")
+        }
         .task {
             while !Task.isCancelled {
                 await boost.refreshLinks()
@@ -185,13 +71,10 @@ struct BoostView: View {
                             }
                             Spacer()
                             Toggle("Use", isOn: Binding(
-                                get: { boost.enabled.contains(link.id) },
-                                set: { on in
-                                    if on { boost.enabled.insert(link.id) } else { boost.enabled.remove(link.id) }
-                                }))
+                                get: { boost.isEnabled(link) }, set: { boost.setEnabled(link, $0) }))
                                 .toggleStyle(.switch)
                                 .labelsHidden()
-                                .disabled(boost.phase == .downloading)
+                                .disabled(boost.list.current != nil)
                         }
                     }
                 }
@@ -204,78 +87,256 @@ struct BoostView: View {
         }
     }
 
-    // MARK: - Download
+    // MARK: - Add
 
-    private var downloadCard: some View {
-        Card(title: "Boosted download", subtitle: "Saved to Downloads") {
+    private var addCard: some View {
+        Card(title: "Add downloads", subtitle: nil) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 HStack {
-                    TextField("Paste a download link (https://…)", text: $boost.urlText)
+                    TextField("Paste one or more download links (https://…)", text: $boost.urlText)
                         .textFieldStyle(.roundedBorder)
-                        .onSubmit { if boost.canStart { boost.start() } }
-                        .disabled(boost.phase == .downloading)
-                    if boost.phase == .downloading {
-                        Button("Cancel") { boost.cancel() }
-                    } else {
-                        Button("Download") { boost.start() }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(!boost.canStart)
-                    }
+                        .onSubmit { boost.addTyped() }
+                    Button(boost.isBusy ? "Add to queue" : "Download") { boost.addTyped() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(boost.typedLinks.isEmpty)
                 }
-                status
+                HStack(spacing: Theme.Space.s) {
+                    Image(systemName: "folder").foregroundStyle(.secondary)
+                    Text("Save to").foregroundStyle(.secondary)
+                    Text(FileManager.default.displayName(atPath: boost.folder.path))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(boost.folder.path)
+                    Spacer()
+                    if boost.folder.standardizedFileURL != BoostController.defaultFolder.standardizedFileURL {
+                        Button("Use Downloads") { boost.resetFolder() }
+                            .buttonStyle(.borderless)
+                    }
+                    Button("Change…") { boost.chooseFolder() }
+                        .help("Applies to downloads you add from now on")
+                }
+                .font(Theme.Typo.body)
             }
         }
     }
 
-    @ViewBuilder
-    private var status: some View {
-        if let p = boost.progress, boost.phase == .downloading || p.receivedBytes > 0 {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(RateFormatting.rate(p.bytesPerSecond, units: units))
-                        .font(Theme.Typo.metric)
-                    Text("combined").font(Theme.Typo.label).foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(RateFormatting.bytes(p.receivedBytes)) of \(RateFormatting.bytes(p.totalBytes))")
-                        .font(Theme.Typo.label).monospacedDigit().foregroundStyle(.secondary)
+    // MARK: - Queue
+
+    private var queueCard: some View {
+        let waiting = boost.list.waitingCount
+        return Card(title: "Queue", subtitle: waiting > 0 ? "\(waiting) waiting" : nil) {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                ForEach(boost.list.pending) { item in
+                    if item.state == .downloading { currentRow(item) } else { waitingRow(item) }
                 }
-                ProgressView(value: p.fraction)
+                ForEach(boost.pageDownloads) { download in
+                    HStack(spacing: Theme.Space.m) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(download.name).font(Theme.Typo.body).lineLimit(1).truncationMode(.middle)
+                            ProgressView(download.progress).labelsHidden()
+                        }
+                        Button("Cancel") { download.cancel() }
+                    }
+                }
+            }
+        }
+    }
+
+    private func currentRow(_ item: DownloadItem) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack {
+                Text(item.title).font(Theme.Typo.title).lineLimit(1).truncationMode(.middle).help(item.link.absoluteString)
+                Spacer()
+                Button("Pause") { boost.pause(item.id) }.help("Stops now and keeps what's downloaded")
+                removeButton(item)
+            }
+            if let p = boost.progress {
+                HStack(alignment: .firstTextBaseline) {
+                    // Always Mbps here: it's what speed tests and providers use.
+                    Text(RateFormatting.rate(p.bytesPerSecond, units: .megabits)).font(Theme.Typo.metric)
+                    Text("combined · \(RateFormatting.rate(p.bytesPerSecond, units: .bytes))")
+                        .font(Theme.Typo.label).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(p.secondsRemaining.map { "\(Self.time($0)) left" } ?? "Estimating time…")
+                        .font(Theme.Typo.title).monospacedDigit()
+                }
+                if p.totalBytes > 0 { ProgressView(value: p.fraction) } else { ProgressView().progressViewStyle(.linear) }
+                Text(p.totalBytes > 0
+                     ? "\(RateFormatting.bytes(p.receivedBytes)) of \(RateFormatting.bytes(p.totalBytes)) · \(Self.percent(p.fraction)) · \(Self.time(item.activeSeconds)) so far"
+                     : "\(RateFormatting.bytes(p.receivedBytes)) · the site didn't say how big the file is")
+                    .font(Theme.Typo.label).monospacedDigit().foregroundStyle(.secondary)
                 ForEach(p.links) { link in
                     HStack {
                         Text(boost.linkName(link.id)).font(Theme.Typo.label)
                         if link.failed {
-                            Text("stopped").font(Theme.Typo.caption).foregroundStyle(.orange)
+                            Text("reconnecting…").font(Theme.Typo.caption).foregroundStyle(.orange)
                         }
                         Spacer()
-                        Text(RateFormatting.rate(link.bytesPerSecond, units: units))
+                        Text(RateFormatting.rate(link.bytesPerSecond, units: .megabits))
                             .font(Theme.Typo.label).monospacedDigit().foregroundStyle(.secondary)
                         Text(share(link, of: p))
                             .font(Theme.Typo.caption).monospacedDigit().foregroundStyle(.tertiary)
                             .frame(width: 40, alignment: .trailing)
                     }
                 }
+            } else {
+                ProgressView().progressViewStyle(.linear)
+                Text("Connecting…").font(Theme.Typo.label).foregroundStyle(.secondary)
             }
-        }
-        switch boost.phase {
-        case .finished(let file):
-            HStack {
-                Label("Downloaded \(file.lastPathComponent)", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                Spacer()
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
-            }
-            .font(Theme.Typo.body)
-        case .failed(let message):
-            Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(Theme.Typo.body)
-                .foregroundStyle(.orange)
-        default:
-            EmptyView()
         }
     }
 
+    private func waitingRow(_ item: DownloadItem) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title).font(Theme.Typo.body).lineLimit(1).truncationMode(.middle).help(item.link.absoluteString)
+                if item.receivedBytes > 0 { ProgressView(value: item.fraction) }
+                Text(waitingText(item))
+                    .font(Theme.Typo.caption).monospacedDigit()
+                    .foregroundStyle(item.state == .failed ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            switch item.state {
+            case .waiting:
+                Button("Start now") { boost.startNow(item.id) }
+                    .help("Runs this one first; the current one waits")
+            case .failed:
+                if item.error == BoostController.signInMessage {
+                    Button("Sign in to Google") { openInBrowser(BrowserModel.googleSignIn(then: item.page)) }
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Button("Open in Browser") { openInBrowser(item.page ?? item.link) }
+                }
+                Button("Try again") { boost.resume(item.id) }
+            default:
+                Button("Resume") { boost.resume(item.id) }
+            }
+            removeButton(item)
+        }
+    }
+
+    private func removeButton(_ item: DownloadItem) -> some View {
+        Button("Remove", systemImage: "xmark") {
+            if item.receivedBytes > 0 { toRemove = item } else { boost.remove(item.id) }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .help("Remove from the queue")
+    }
+
+    private func waitingText(_ item: DownloadItem) -> String {
+        let done = item.receivedBytes > 0
+            ? " · \(RateFormatting.bytes(item.receivedBytes)) of \(RateFormatting.bytes(item.totalBytes)) (\(Self.percent(item.fraction)))" : ""
+        switch item.state {
+        case .waiting: return (boost.activeLinks.isEmpty ? "Waiting for internet" : "Waiting") + done
+        case .failed: return (item.error ?? "Failed") + done
+        default: return "Paused" + done
+        }
+    }
+
+    // MARK: - History
+
+    private var historyCard: some View {
+        let history = boost.list.history
+        return Card(title: "History", subtitle: history.isEmpty ? nil : "\(history.count) downloaded") {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                HStack {
+                    Picker("Keep history", selection: $boost.retention) {
+                        ForEach(BoostController.Retention.allCases) { Text($0.title).tag($0) }
+                    }
+                    .fixedSize()
+                    Spacer()
+                    Button("Clear history") { boost.clearHistory() }
+                        .disabled(history.isEmpty)
+                        .help("Clears this list. Your files stay where they are.")
+                }
+                .font(Theme.Typo.body)
+                if history.isEmpty {
+                    Text("Finished downloads appear here.").font(Theme.Typo.body).foregroundStyle(.secondary)
+                } else {
+                    LazyVStack(spacing: Theme.Space.s) {
+                        ForEach(history) { item in
+                            Divider()
+                            HistoryRow(item: item, boost: boost, preview: $preview)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Text
+
+    static func time(_ seconds: Double) -> String {
+        Duration.seconds(max(1, seconds.rounded()))
+            .formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2))
+    }
+
+    static func percent(_ fraction: Double) -> String {
+        // Never "100%" before it's done.
+        (fraction * 100).rounded(.down).formatted(.number.precision(.fractionLength(0))) + "%"
+    }
+
     private func share(_ link: MultiLinkDownloader.LinkProgress, of p: MultiLinkDownloader.Progress) -> String {
-        guard p.receivedBytes > 0 else { return "" }
-        return (Double(link.bytes) / Double(p.receivedBytes)).formatted(.percent.precision(.fractionLength(0)))
+        // Of what arrived this time; a resumed file started partly done.
+        let arrived = p.links.reduce(0) { $0 + $1.bytes }
+        guard arrived > 0 else { return "" }
+        return (Double(link.bytes) / Double(arrived)).formatted(.percent.precision(.fractionLength(0)))
+    }
+}
+
+/// A finished download: preview, open, show in its folder or delete.
+private struct HistoryRow: View {
+    let item: DownloadItem
+    let boost: BoostController
+    @Binding var preview: URL?
+
+    var body: some View {
+        let file = item.file.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        HStack(spacing: Theme.Space.m) {
+            Image(nsImage: file.map { NSWorkspace.shared.icon(forFile: $0.path) }
+                  ?? NSWorkspace.shared.icon(for: .data))
+                .resizable().frame(width: 28, height: 28)
+                .opacity(file == nil ? 0.4 : 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(Theme.Typo.body).lineLimit(1).truncationMode(.middle)
+                Text(details(found: file != nil))
+                    .font(Theme.Typo.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .help(item.file?.path ?? "")
+            Spacer(minLength: 0)
+            if let file {
+                Button("Open") { boost.open(item) }
+                Group {
+                    Button("View", systemImage: "eye") { preview = file }.help("Quick look")
+                    Button("Show in folder", systemImage: "folder") { boost.showInFolder(item) }.help("Show in folder")
+                    Button("Delete file", systemImage: "trash") { boost.deleteFile(item) }.help("Move the file to the Trash")
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+            } else {
+                Button("Remove from history", systemImage: "xmark") { boost.forget(item) }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).help("Remove from history")
+            }
+        }
+        .contextMenu {
+            if let file {
+                Button("Open") { boost.open(item) }
+                Button("Quick Look") { preview = file }
+                Button("Show in Folder") { boost.showInFolder(item) }
+                Divider()
+                Button("Move File to Trash", role: .destructive) { boost.deleteFile(item) }
+            }
+            Button("Remove from History") { boost.forget(item) }
+        }
+    }
+
+    private func details(found: Bool) -> String {
+        var parts = [RateFormatting.bytes(item.totalBytes), "took \(BoostView.time(item.activeSeconds))"]
+        if let speed = item.averageBytesPerSecond { parts.append("average \(RateFormatting.rate(speed, units: .megabits))") }
+        if let date = item.finishedAt { parts.append(date.formatted(date: .abbreviated, time: .shortened)) }
+        if !found { parts.append("file moved or deleted") }
+        return parts.joined(separator: " · ")
     }
 }

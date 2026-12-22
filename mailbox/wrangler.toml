@@ -1,0 +1,19 @@
+name = "netpeek-mailbox"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["17 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "netpeek-mailbox"
+database_id = "filled in when it is created"
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "4821"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60

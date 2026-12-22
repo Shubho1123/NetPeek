@@ -13,10 +13,11 @@ public struct UsageLimit: Sendable, Equatable {
     /// resets (1 = Sunday … 7 = Saturday). Ignored for daily.
     public var resetDay: Int
 
-    /// Alert levels as fractions of the limit, ascending.
-    public static let thresholds: [Double] = [0.8, 1.0]
+    /// Fraction of the limit for the first alert; the second is always 100%.
+    public var warnAt: Double
 
-    public init(limitBytes: UInt64, period: Period, resetDay: Int = 1) {
+    public init(limitBytes: UInt64, period: Period, resetDay: Int = 1, warnAt: Double = 0.8) {
+        self.warnAt = warnAt
         self.limitBytes = limitBytes
         self.period = period
         self.resetDay = resetDay
@@ -63,7 +64,7 @@ public struct UsageLimit: Sendable, Equatable {
     /// The highest threshold reached by `bytes`, if any.
     public func reachedThreshold(_ bytes: UInt64) -> Double? {
         let f = fractionUsed(bytes)
-        return Self.thresholds.last { f >= $0 }
+        return [warnAt, 1.0].last { f >= $0 }
     }
 
     /// Straight-line forecast from usage so far this period.

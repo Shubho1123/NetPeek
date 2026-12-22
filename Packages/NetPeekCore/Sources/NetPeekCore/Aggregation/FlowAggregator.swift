@@ -15,6 +15,11 @@ public enum FlowAggregator {
         }
     }
 
+    /// 127.0.0.0/8, ::1, and IPv4-mapped loopback.
+    static func isLoopback(_ address: String) -> Bool {
+        address.hasPrefix("127.") || address == "::1" || address.hasPrefix("::ffff:127.")
+    }
+
     /// Compute per-process rates from the delta between two count snapshots.
     ///
     /// - previous/current: srcref → cumulative counts, one tick apart.
@@ -31,7 +36,8 @@ public enum FlowAggregator {
         previous: [UInt64: CountSample],
         current: [UInt64: CountSample],
         descriptors: [UInt64: FlowDescriptor],
-        elapsed: Double
+        elapsed: Double,
+        includeLoopback: Bool = false
     ) -> [ProcessUsage] {
         guard elapsed > 0 else { return [] }
 
@@ -54,6 +60,8 @@ public enum FlowAggregator {
             let txDelta = now.tx >= before.tx ? now.tx - before.tx : 0
 
             let descriptor = descriptors[srcRef]
+            // Apps talking to themselves inside this Mac isn't internet use.
+            if !includeLoopback, let remote = descriptor?.remoteAddress, isLoopback(remote) { continue }
             let pid = descriptor?.pid ?? 0
             let name = descriptor?.processName ?? ""
 

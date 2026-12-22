@@ -1,4 +1,5 @@
 import AppKit
+import CoreWLAN
 import Observation
 import NetPeekCore
 
@@ -82,6 +83,16 @@ final class AppModel {
     let settings: Settings
     let historyController: HistoryController
     let limitMonitor: UsageLimitMonitor
+    /// Speed Boost lives here, not in its screen, so a download carries on
+    /// when the user switches tabs or closes the dashboard.
+    let boost = BoostController()
+    let devices = DevicesController()
+    /// The built-in browser; created the first time it's opened.
+    @ObservationIgnored lazy var browser: BrowserModel = {
+        browserCreated = true
+        return BrowserModel(boost: boost)
+    }()
+    @ObservationIgnored private var browserCreated = false
     /// Data Saver + Focus (warn / quit, no blocking).
     let appGuard: AppGuard
 
@@ -100,6 +111,7 @@ final class AppModel {
         didSet {
             guard isDashboardLive != oldValue, !isDashboardLive else { return }
             // Free dashboard-only state when the window closes.
+            if browserCreated { browser.unload() }
             liveApps = []
             liveConnections = []
             resolvedHosts = [:]
@@ -117,6 +129,9 @@ final class AppModel {
     func appName(pid: pid_t) -> String {
         resolver.identity(pid: pid, fallbackName: "pid \(pid)")?.displayName ?? "pid \(pid)"
     }
+    /// The paired phone.
+    let sync: SyncController
+    private var pendingWiFi: UInt64 = 0
     private let historyLimit = 60
     private let topProcessLimit = 8
     private let flushInterval: Double = 30      // durability flush cadence
@@ -138,6 +153,7 @@ final class AppModel {
         self.historyController = HistoryController(settings: settings)
         self.limitMonitor = UsageLimitMonitor(settings: settings, history: historyController)
         self.appGuard = AppGuard(settings: settings)
+        self.sync = SyncController(history: historyController)
     }
 
     // MARK: - Lifecycle
@@ -148,6 +164,7 @@ final class AppModel {
             guard let self else { return }
             await self.historyController.start()
             self.limitMonitor.start()
+            self.sync.start()
             do {
                 try await self.monitor.start()
             } catch {
@@ -249,12 +266,19 @@ final class AppModel {
         let interfaces = pendingInterface.map {
             InterfaceUsageSample(interface: $0.key, rxBytes: $0.value.rx, txBytes: $0.value.tx)
         }
+        let wifi = CWWiFiClient.shared().interface()
+        if let name = wifi?.interfaceName, let used = pendingInterface[name] { pendingWiFi &+= used.rx &+ used.tx }
         pendingInterface.removeAll(keepingCapacity: true)
         await historyController.accumulate(interfaces: interfaces, apps: apps)
 
         if let last = lastFlushTime, seconds(since: last) < flushInterval { return }
         lastFlushTime = clock.now
         await historyController.flush()
+        // The name is only available when Location is allowed.
+        if pendingWiFi > 0, let network = wifi?.ssid() {
+            try? await historyController.store?.addWiFiUsage(ssid: network, bytes: pendingWiFi)
+        }
+        pendingWiFi = 0
     }
 
     /// Update the session per-app table from a full snapshot (dashboard only).

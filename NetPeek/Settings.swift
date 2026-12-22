@@ -90,6 +90,17 @@ final class Settings {
     var limitGB: Double {
         didSet { defaults.set(limitGB, forKey: Keys.limitGB) }
     }
+    /// Percent of the limit that triggers the first alert.
+    var limitWarnPercent: Int {
+        didSet { defaults.set(limitWarnPercent, forKey: Keys.limitWarnPercent) }
+    }
+    /// What the plan costs per period (0 = not set), for cost per GB.
+    var planPrice: Double {
+        didSet { defaults.set(planPrice, forKey: Keys.planPrice) }
+    }
+    var planCurrency: String {
+        didSet { defaults.set(planCurrency, forKey: Keys.planCurrency) }
+    }
     var limitPeriod: UsageLimit.Period {
         didSet { defaults.set(limitPeriod.rawValue, forKey: Keys.limitPeriod) }
     }
@@ -100,7 +111,8 @@ final class Settings {
     var usageLimit: UsageLimit? {
         guard limitEnabled, limitGB > 0 else { return nil }
         return UsageLimit(limitBytes: UInt64(limitGB * 1_000_000_000),
-                          period: limitPeriod, resetDay: limitResetDay)
+                          period: limitPeriod, resetDay: limitResetDay,
+                          warnAt: Double(limitWarnPercent) / 100)
     }
 
     /// Per-app data limits (alert when an app passes its limit in a period).
@@ -166,6 +178,9 @@ final class Settings {
         self.retention = Retention(rawValue: defaults.integer(forKey: Keys.retention)) ?? .year
         self.limitEnabled = defaults.bool(forKey: Keys.limitEnabled)
         self.limitGB = defaults.object(forKey: Keys.limitGB) as? Double ?? 100
+        self.limitWarnPercent = min(95, max(50, defaults.object(forKey: Keys.limitWarnPercent) as? Int ?? 80))
+        self.planPrice = defaults.double(forKey: Keys.planPrice)
+        self.planCurrency = defaults.string(forKey: Keys.planCurrency) ?? Locale.current.currencySymbol ?? "$"
         self.limitPeriod = UsageLimit.Period(rawValue: defaults.string(forKey: Keys.limitPeriod) ?? "") ?? .monthly
         self.limitResetDay = defaults.object(forKey: Keys.limitResetDay) as? Int ?? 1
         let storedCadence = defaults.object(forKey: Keys.historyCadence) as? Double
@@ -211,6 +226,9 @@ final class Settings {
         static let focusAllowed = "focusAllowed"
         static let focusAutoQuit = "focusAutoQuit"
         static let limitGB = "limitGB"
+        static let limitWarnPercent = "limitWarnPercent"
+        static let planPrice = "planPrice"
+        static let planCurrency = "planCurrency"
         static let limitPeriod = "limitPeriod"
         static let limitResetDay = "limitResetDay"
         static let autoInstallPatches = "autoInstallPatches"

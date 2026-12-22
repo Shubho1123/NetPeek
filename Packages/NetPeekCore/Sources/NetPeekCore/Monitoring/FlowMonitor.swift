@@ -36,7 +36,10 @@ public actor FlowMonitor {
     private var lastFullSampleTime: ContinuousClock.Instant?
     private var started = false
 
-    public init() {}
+    private let includeLoopback: Bool
+
+    /// `includeLoopback` counts traffic that never leaves this Mac (tests).
+    public init(includeLoopback: Bool = false) { self.includeLoopback = includeLoopback }
 
     public var isRunning: Bool { started }
 
@@ -119,7 +122,8 @@ public actor FlowMonitor {
                 if transports[srcRef] == nil { transports[srcRef] = Self.transport(for: provider) }
                 if descriptors[srcRef] == nil { pendingDescriptors.insert(srcRef) }
             case let .srcRemoved(srcRef):
-                descriptors[srcRef] = nil
+                // Its last counts can be in this same read and still need an
+                // owner; pruning drops the descriptor on the next sample.
                 pendingDescriptors.remove(srcRef)
             default:
                 break
@@ -135,16 +139,21 @@ public actor FlowMonitor {
         if let elapsed, elapsed > 0, elapsed <= Self.staleGapSeconds {
             processes = FlowAggregator.processes(
                 previous: previousCounts,
-                current: currentCounts,
+                current: currentCounts.filter { descriptors[$0.key] != nil },
                 descriptors: descriptors,
-                elapsed: elapsed)
+                elapsed: elapsed,
+                includeLoopback: includeLoopback)
             latestConnections = buildConnections(current: currentCounts, elapsed: elapsed)
         } else {
             processes = []
             latestConnections = buildConnections(current: currentCounts, elapsed: nil)
         }
 
-        previousCounts = currentCounts
+        // A flow whose owner isn't known yet keeps its old baseline, so its
+        // bytes are counted under the right app once the owner arrives.
+        previousCounts = currentCounts.reduce(into: [:]) { result, flow in
+            result[flow.key] = descriptors[flow.key] == nil ? (previousCounts[flow.key] ?? flow.value) : flow.value
+        }
         lastFullSampleTime = now
         pruneDescriptors(liveSources: currentCounts.keys)
         transports = transports.filter { currentCounts[$0.key] != nil }

@@ -17,7 +17,7 @@ struct HistoryStoreTests {
     @Test("fresh database is migrated to the latest schema version")
     func migratesOnOpen() async throws {
         let store = try makeStore()
-        #expect(try await store.schemaVersion() == 1)
+        #expect(try await store.schemaVersion() == 3)
     }
 
     @Test("records and reads back per-interface system usage")

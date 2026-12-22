@@ -4,47 +4,36 @@ A lightweight macOS network traffic monitor — a menu bar item for live
 bandwidth, backed by a full window for per-process, per-host, and historical
 detail. Native Swift 6 / SwiftUI, no third-party dependencies.
 
-**Status: v0.2.0-beta** — the first usable beta. See
-[docs/DESIGN.md](docs/DESIGN.md) for the plan,
+**[Download the latest version](https://github.com/Shubho1123/NetPeek/releases/latest/download/NetPeek.dmg)** ·
+[Website](https://netpeek.netlify.app) · macOS 14 or later, Apple silicon and Intel
+
+See [docs/DESIGN.md](docs/DESIGN.md) for the plan,
 [docs/M0-FINDINGS.md](docs/M0-FINDINGS.md) for the kernel-interface findings,
 and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for measured performance.
 
 ## Features
 
-**Menu bar** — live download/upload rates (compact or detailed), and a
-dropdown with big totals, a smoothed 60-second throughput graph, the top
-network-using apps (real icons, expandable to peer hosts), and a self-stats
-footer (RAM, CPU, peak ↓/↑).
+- **Menu bar** — live speed, and a pop-up with the apps using the internet now.
+- **Applications, Connections, History** — every app and connection, past days
+  and months, per-app limits, a data plan forecast and a monthly report.
+- **World Map** (opt-in) — where your data travels, along the main undersea
+  cables. Routes are estimates.
+- **Speed Boost and Browser** — a download queue that can use several
+  connections at once, pauses and resumes, and a built-in browser that feeds it.
+- **Diagnostics** — a step-by-step check, speed test and Wi-Fi signal.
+- **Devices** — who is on your Wi-Fi. Router controls (block a device, Wi-Fi
+  settings) work with some TP-Link routers, such as the Archer C50.
+- **Data Saver & Focus** — warns about, or quits, apps that use data. It does
+  not block traffic.
 
-**Dashboard** (click the window icon in the dropdown) — a native, resizable
-window with a sidebar:
-- **Overview** — current & peak rates, today's usage, active interface,
-  active connections, NetPeek's own RAM/CPU, and a live throughput chart.
-- **Applications** — a sortable, searchable table of apps (download, upload,
-  total, last activity), each row expandable to its live connections
-  (hostname, IP, port, protocol, speed, bytes).
-- **Connections** — a live inspector of every flow: app, host, IP, port,
-  protocol, TCP state, up/down, total, and duration.
-- **History** — today's usage and a 24-hour throughput chart.
-- **Settings** — launch at login, update interval, units (Bytes/Bits/Mbps),
-  compact/detailed menu bar, show inactive apps, history retention, and the
-  per-app history sampling cadence.
+## Installing
 
-## Installing the beta
-
-1. Open **NetPeek-0.2.0-beta.dmg** and drag **NetPeek.app** to **Applications**.
-2. NetPeek is signed to run locally but **not notarized** (no Apple Developer
-   account yet), so on first launch macOS Gatekeeper will warn about an
-   "unidentified developer." To allow it: **right-click NetPeek in
-   Applications → Open → Open**. You only need to do this once.
-   - If it was blocked from a download, you can also clear the quarantine:
-     `xattr -dr com.apple.quarantine /Applications/NetPeek.app`
-3. NetPeek runs in the **menu bar** (no Dock icon). Look for the live ↓/↑
-   rates; click them for the dropdown, and the window icon to open the
-   dashboard.
-
-No special permissions or admin rights are required — NetPeek reads network
-statistics through a public/kernel interface that needs no entitlement.
+1. Open **NetPeek.dmg** and drag **NetPeek** to **Applications**.
+2. NetPeek is **not notarized** (that needs a paid Apple Developer account), so
+   macOS warns on first launch. Open it once, click **Done**, then go to
+   **System Settings › Privacy & Security** and click **Open Anyway**.
+   On macOS 14 you can instead right-click NetPeek and choose **Open**.
+3. Look for your speed in the menu bar. Later updates come from inside the app.
 
 To build the DMG yourself: `bash Scripts/make-dmg.sh`.
 

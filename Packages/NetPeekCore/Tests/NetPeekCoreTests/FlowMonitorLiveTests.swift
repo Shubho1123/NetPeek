@@ -12,7 +12,7 @@ struct FlowMonitorLiveTests {
 
     @Test("start/stop connects and tears down cleanly")
     func startStop() async throws {
-        let monitor = FlowMonitor()
+        let monitor = FlowMonitor(includeLoopback: true)
         try await monitor.start()
         #expect(await monitor.isRunning)
         await monitor.stop()
@@ -21,7 +21,7 @@ struct FlowMonitorLiveTests {
 
     @Test("system rate reflects a large loopback transfer")
     func systemRateTracksTraffic() async throws {
-        let monitor = FlowMonitor()
+        let monitor = FlowMonitor(includeLoopback: true)
         try await monitor.start()
         defer { Task { await monitor.stop() } }
 
@@ -46,7 +46,7 @@ struct FlowMonitorLiveTests {
 
     @Test("attributes sustained loopback traffic to our pid with a real rate")
     func attributesTrafficToOurProcess() async throws {
-        let monitor = FlowMonitor()
+        let monitor = FlowMonitor(includeLoopback: true)
         try await monitor.start()
         defer { Task { await monitor.stop() } }
 

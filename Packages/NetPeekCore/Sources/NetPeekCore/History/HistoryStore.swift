@@ -8,7 +8,7 @@ private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self
 /// single writer required by the design. WAL mode, `PRAGMA user_version`
 /// migrations, indexed range queries, and cheap pruning.
 ///
-/// Schema (v1): minute buckets of *bytes transferred that minute*, so
+/// Schema: minute buckets of *bytes transferred that minute*, so
 /// day/week/month totals are exact sums.
 ///  - `app(id, executable UNIQUE, bundle_id, display_name)`
 ///  - `sample_interface(bucket, interface, rx_bytes, tx_bytes)` — loopback
@@ -39,7 +39,7 @@ public actor HistoryStore {
     }
 
     private let handle: Handle
-    private var db: OpaquePointer { handle.db }
+    var db: OpaquePointer { handle.db }
 
     /// Ordered schema migrations; each element's index + 1 is its version.
     /// Append new migrations — never edit existing ones.
@@ -68,6 +68,36 @@ public actor HistoryStore {
         );
         CREATE INDEX idx_app_bucket ON sample_app(app_id, bucket);
         CREATE INDEX idx_interface_bucket ON sample_interface(bucket);
+        """,
+        // v2 — usage synced from a paired phone, kept apart from this Mac's
+        // own samples. Times are Unix milliseconds. `sync_meta.apps_since`
+        // marks when per-app counting became reliable enough to share.
+        """
+        CREATE TABLE peer_app (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+        CREATE TABLE peer_total (
+          start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, network TEXT NOT NULL,
+          rx_bytes INTEGER NOT NULL, tx_bytes INTEGER NOT NULL,
+          PRIMARY KEY (start_ms, network)
+        );
+        CREATE TABLE peer_usage (
+          start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, app TEXT NOT NULL, network TEXT NOT NULL,
+          rx_bytes INTEGER NOT NULL, tx_bytes INTEGER NOT NULL, fg_bytes INTEGER,
+          PRIMARY KEY (start_ms, app, network)
+        );
+        CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO sync_meta VALUES ('apps_since', CAST(strftime('%s','now') AS TEXT) || '000');
+        """,
+        // v3 — data used on each Wi-Fi network (when its name is known), and
+        // past speed tests. `day` is the epoch minute of local midnight.
+        """
+        CREATE TABLE wifi_usage (
+          day INTEGER NOT NULL, ssid TEXT NOT NULL, bytes INTEGER NOT NULL,
+          PRIMARY KEY (day, ssid)
+        );
+        CREATE TABLE speed_test (
+          time_ms INTEGER PRIMARY KEY, network TEXT NOT NULL,
+          down_mbps REAL, up_mbps REAL, latency_ms REAL, jitter_ms REAL
+        );
         """
     ]
 
@@ -302,6 +332,10 @@ public actor HistoryStore {
         let cutoff = TimeBucket.index(for: date)
         try exec("DELETE FROM sample_interface WHERE bucket < \(cutoff);")
         try exec("DELETE FROM sample_app WHERE bucket < \(cutoff);")
+        let ms = Int64(date.timeIntervalSince1970 * 1000)
+        try exec("DELETE FROM peer_total WHERE start_ms < \(ms);")
+        try exec("DELETE FROM peer_usage WHERE start_ms < \(ms);")
+        try exec("DELETE FROM wifi_usage WHERE day < \(cutoff);")
         try exec("DELETE FROM app WHERE id NOT IN (SELECT DISTINCT app_id FROM sample_app);")
     }
 
@@ -310,23 +344,23 @@ public actor HistoryStore {
 
     // MARK: - Instance SQLite wrappers (isolated; delegate to file helpers)
 
-    private func exec(_ sql: String) throws { try sqlExec(db, sql) }
-    private func prepare(_ sql: String) throws -> OpaquePointer { try sqlPrepare(db, sql) }
+    func exec(_ sql: String) throws { try sqlExec(db, sql) }
+    func prepare(_ sql: String) throws -> OpaquePointer { try sqlPrepare(db, sql) }
 
-    private func stepDone(_ stmt: OpaquePointer) throws {
+    func stepDone(_ stmt: OpaquePointer) throws {
         let rc = sqlite3_step(stmt)
         guard rc == SQLITE_DONE || rc == SQLITE_ROW else {
             throw StoreError.exec("step: \(String(cString: sqlite3_errmsg(db)))")
         }
     }
 
-    private func bindInt(_ stmt: OpaquePointer, _ index: Int32, _ value: Int64) {
+    func bindInt(_ stmt: OpaquePointer, _ index: Int32, _ value: Int64) {
         sqlite3_bind_int64(stmt, index, value)
     }
-    private func bindText(_ stmt: OpaquePointer, _ index: Int32, _ value: String) {
+    func bindText(_ stmt: OpaquePointer, _ index: Int32, _ value: String) {
         sqlite3_bind_text(stmt, index, value, -1, sqliteTransient)
     }
-    private func bindTextOrNull(_ stmt: OpaquePointer, _ index: Int32, _ value: String?) {
+    func bindTextOrNull(_ stmt: OpaquePointer, _ index: Int32, _ value: String?) {
         if let value { sqlite3_bind_text(stmt, index, value, -1, sqliteTransient) }
         else { sqlite3_bind_null(stmt, index) }
     }
@@ -334,7 +368,7 @@ public actor HistoryStore {
         bindInt(stmt, 1, TimeBucket.index(for: from))
         bindInt(stmt, 2, TimeBucket.index(for: to))
     }
-    private func text(_ stmt: OpaquePointer, _ column: Int32) -> String? {
+    func text(_ stmt: OpaquePointer, _ column: Int32) -> String? {
         guard let cString = sqlite3_column_text(stmt, column) else { return nil }
         return String(cString: cString)
     }

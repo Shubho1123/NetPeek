@@ -209,35 +209,25 @@ public final class NTStatClient {
     /// payload (the bytes after the srcref in an NSTAT_MSG_TYPE_SRC_DESC
     /// message).
     ///
-    /// Offsets pinned empirically against live TCP/UDP descriptors:
-    ///  - `pid` (u32) at offset 16
-    ///  - remote `sockaddr` at offset 168 (family @+1, port @+2 big-endian,
-    ///    IPv4 addr @+4, IPv6 addr @+8) — the local sockaddr is at 140
-    ///  - process name (C string, ≤64 bytes) at offset 212
-    ///
-    /// Offsets are stable across IPv4/IPv6 because the descriptor uses
-    /// fixed-size sockaddr slots. Returns nil for payloads too short or with
-    /// an implausible pid, so an unrecognized layout degrades to "flow
-    /// unattributed" rather than fabricating data; the remote endpoint is
-    /// independently optional (nil if its family isn't recognized).
+    /// TCP and UDP records are laid out differently (`tcpLayout`,
+    /// `udpLayout`; measured against live connections). The one that fits is
+    /// recognised by its two address slots, so an unknown layout degrades to
+    /// "flow unattributed" rather than fabricating data. The number at
+    /// offset 16 is NOT the pid but the never-reused "unique" one; they're
+    /// equal only until the Mac has started ~100,000 processes.
     public static func parseDescriptor(_ payload: [UInt8]) -> FlowDescriptor? {
-        let pidOffset = 16
-        let localSockaddrOffset = 140
-        let remoteSockaddrOffset = 168
-        let nameOffset = 212
-        let nameMaxLength = 64
-        guard payload.count >= pidOffset + 4 else { return nil }
+        guard let layout = [tcpLayout, udpLayout].first(where: {
+            hasSockaddr(payload, at: $0.local) && hasSockaddr(payload, at: $0.remote)
+        }), payload.count >= layout.pid + 4 else { return nil }
 
         let rawPid = payload.withUnsafeBytes {
-            $0.loadUnaligned(fromByteOffset: pidOffset, as: UInt32.self)
+            $0.loadUnaligned(fromByteOffset: layout.pid, as: UInt32.self)
         }
         guard rawPid > 0, rawPid < UInt32(Int32.max) else { return nil }
-        let pid = pid_t(rawPid)
 
         var name = ""
-        if payload.count >= nameOffset {
-            let end = min(nameOffset + nameMaxLength, payload.count)
-            let bytes = payload[nameOffset..<end].prefix { $0 != 0 }
+        if payload.count > layout.name {
+            let bytes = payload[layout.name..<min(layout.name + 64, payload.count)].prefix { $0 != 0 }
             let candidate = String(decoding: bytes, as: UTF8.self)
             // Guard against reading garbage as a name if the layout shifts.
             if candidate.allSatisfy({ $0.isASCII && !$0.isNewline }) {
@@ -245,11 +235,22 @@ public final class NTStatClient {
             }
         }
 
-        let remote = parseSockaddr(payload, at: remoteSockaddrOffset)
+        let remote = parseSockaddr(payload, at: layout.remote)
         return FlowDescriptor(
-            pid: pid, processName: name,
+            pid: pid_t(rawPid), processName: name,
             remoteAddress: remote?.address, remotePort: remote?.port,
-            localPort: parsePort(payload, at: localSockaddrOffset))
+            localPort: parsePort(payload, at: layout.local))
+    }
+
+    typealias DescriptorLayout = (pid: Int, local: Int, remote: Int, name: Int)
+    static let tcpLayout: DescriptorLayout = (pid: 132, local: 140, remote: 168, name: 212)
+    static let udpLayout: DescriptorLayout = (pid: 144, local: 72, remote: 100, name: 148)
+
+    /// A 28-byte slot holding an IPv4 or IPv6 sockaddr (length, then family).
+    private static func hasSockaddr(_ payload: [UInt8], at offset: Int) -> Bool {
+        guard payload.count >= offset + 28 else { return false }
+        return (payload[offset] == 16 && Int32(payload[offset + 1]) == AF_INET)
+            || (payload[offset] == 28 && Int32(payload[offset + 1]) == AF_INET6)
     }
 
     /// Just the port from a sockaddr (independent of address validity — the

@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS boxes (
+  box   TEXT NOT NULL,
+  slot  TEXT NOT NULL,
+  body  BLOB NOT NULL,
+  saved INTEGER NOT NULL,
+  PRIMARY KEY (box, slot)
+) WITHOUT ROWID;

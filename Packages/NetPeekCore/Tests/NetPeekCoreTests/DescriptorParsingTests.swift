@@ -5,34 +5,36 @@ import Darwin
 @Suite("NTStat descriptor parsing")
 struct DescriptorParsingTests {
 
-    /// Build a synthetic descriptor payload with pid @16, name @212, and an
-    /// optional IPv4 remote sockaddr @168.
+    /// A synthetic payload shaped like the kernel's.
     private func descriptor(
-        pid: UInt32, name: String, length: Int = 360,
-        remoteIPv4: (a: UInt8, b: UInt8, c: UInt8, d: UInt8)? = nil, remotePort: UInt16 = 0,
+        pid: UInt32, name: String, layout: NTStatClient.DescriptorLayout = NTStatClient.tcpLayout,
+        remoteIPv4: (a: UInt8, b: UInt8, c: UInt8, d: UInt8) = (0, 0, 0, 0), remotePort: UInt16 = 0,
         localPort: UInt16 = 0
     ) -> [UInt8] {
-        var bytes = [UInt8](repeating: 0, count: length)
-        withUnsafeBytes(of: pid.littleEndian) { src in
-            for i in 0..<4 { bytes[16 + i] = src[i] }
+        var bytes = [UInt8](repeating: 0, count: 376)
+        func put(_ value: UInt32, at offset: Int) {
+            withUnsafeBytes(of: value.littleEndian) { for i in 0..<4 { bytes[offset + i] = $0[i] } }
         }
-        if localPort != 0 {
-            bytes[140 + 1] = UInt8(AF_INET)          // local sin_family
-            bytes[140 + 2] = UInt8(localPort >> 8)   // local sin_port (big-endian)
-            bytes[140 + 3] = UInt8(localPort & 0xFF)
+        put(273_062, at: 16)                         // the "unique" id: a decoy
+        put(pid, at: layout.pid)
+        for (offset, port) in [(layout.local, localPort), (layout.remote, remotePort)] {
+            bytes[offset] = 16
+            bytes[offset + 1] = UInt8(AF_INET)
+            bytes[offset + 2] = UInt8(port >> 8)     // big-endian
+            bytes[offset + 3] = UInt8(port & 0xFF)
         }
-        if let ip = remoteIPv4 {
-            bytes[168 + 1] = UInt8(AF_INET)          // sin_family
-            bytes[168 + 2] = UInt8(remotePort >> 8)  // sin_port (big-endian)
-            bytes[168 + 3] = UInt8(remotePort & 0xFF)
-            bytes[168 + 4] = ip.a
-            bytes[168 + 5] = ip.b
-            bytes[168 + 6] = ip.c
-            bytes[168 + 7] = ip.d
-        }
-        let nameBytes = Array(name.utf8)
-        for (i, b) in nameBytes.enumerated() where 212 + i < length { bytes[212 + i] = b }
+        for (i, b) in [remoteIPv4.a, remoteIPv4.b, remoteIPv4.c, remoteIPv4.d].enumerated() { bytes[layout.remote + 4 + i] = b }
+        for (i, b) in name.utf8.enumerated() { bytes[layout.name + i] = b }
         return bytes
+    }
+
+    @Test("UDP records, laid out differently, are read too")
+    func readsUDP() {
+        let parsed = NTStatClient.parseDescriptor(descriptor(
+            pid: 719, name: "Google Chrome He", layout: NTStatClient.udpLayout,
+            remoteIPv4: (142, 250, 1, 1), remotePort: 443, localPort: 50123))
+        #expect(parsed == FlowDescriptor(pid: 719, processName: "Google Chrome He",
+                                         remoteAddress: "142.250.1.1", remotePort: 443, localPort: 50123))
     }
 
     @Test("extracts pid and process name at the pinned offsets")
@@ -68,13 +70,9 @@ struct DescriptorParsingTests {
         #expect(parsed?.remotePort == 443)
     }
 
-    @Test("payload with pid but no room for name still yields the pid")
-    func pidOnlyWhenShort() {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        withUnsafeBytes(of: UInt32(99).littleEndian) { src in
-            for i in 0..<4 { bytes[16 + i] = src[i] }
-        }
-        #expect(NTStatClient.parseDescriptor(bytes) == FlowDescriptor(pid: 99, processName: ""))
+    @Test("an unknown layout is left unattributed")
+    func unknownLayout() {
+        #expect(NTStatClient.parseDescriptor([UInt8](repeating: 7, count: 376)) == nil)
     }
 
     @Test("rejects too-short payloads and pid 0")

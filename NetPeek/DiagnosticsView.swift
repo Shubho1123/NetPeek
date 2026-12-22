@@ -1,9 +1,12 @@
+import NetPeekCore
 import SwiftUI
 
 /// The Diagnostics screen: health score + speed test, Wi-Fi signal, and a
 /// step-by-step "where is the problem?" check for the internet or one site.
 struct DiagnosticsView: View {
+    let store: HistoryStore?
     @State private var diag = DiagnosticsController()
+    @State private var tests: [SpeedTestRecord] = []
 
     var body: some View {
         ScrollView {
@@ -12,6 +15,7 @@ struct DiagnosticsView: View {
                     healthCard
                     wifiCard
                 }
+                if !tests.isEmpty { testsCard }
                 checkCard
             }
             .padding(Theme.Space.xl)
@@ -19,6 +23,7 @@ struct DiagnosticsView: View {
             .frame(maxWidth: .infinity)
         }
         .background(.background)
+        .task { await loadTests() }
         .task {
             while !Task.isCancelled {
                 diag.refreshWiFi()
@@ -52,7 +57,7 @@ struct DiagnosticsView: View {
                 }
             }
             Button {
-                Task { await diag.runSpeedTest() }
+                Task { await runTest() }
             } label: {
                 Label(diag.speedPhase == nil ? "Run Speed Test" : "Testing…", systemImage: "speedometer")
             }
@@ -102,6 +107,40 @@ struct DiagnosticsView: View {
             }
         }
         .frame(maxWidth: 340)
+    }
+
+    // MARK: - Past speed tests
+
+    private var testsCard: some View {
+        Card(title: "Past speed tests", subtitle: "Last \(tests.count)") {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                ForEach(tests.prefix(6)) { test in
+                    HStack {
+                        Text(test.time, format: .dateTime.day().month().hour().minute()).foregroundStyle(.secondary).frame(width: 130, alignment: .leading)
+                        Text(test.network).lineLimit(1)
+                        Spacer()
+                        Text("↓ \(mbps(test.downloadMbps))").frame(width: 100, alignment: .trailing)
+                        Text("↑ \(mbps(test.uploadMbps))").frame(width: 100, alignment: .trailing)
+                        Text(test.latencyMs.map { String(format: "%.0f ms", $0) } ?? "—").foregroundStyle(.secondary).frame(width: 60, alignment: .trailing)
+                    }
+                    .font(Theme.Typo.body.monospacedDigit())
+                }
+            }
+        }
+    }
+
+    private func mbps(_ value: Double?) -> String { value.map { String(format: "%.0f Mbps", $0) } ?? "—" }
+
+    private func loadTests() async { tests = (try? await store?.speedTests()) ?? [] }
+
+    private func runTest() async {
+        await diag.runSpeedTest()
+        guard diag.speed.downloadMbps != nil || diag.speed.uploadMbps != nil else { return }
+        try? await store?.addSpeedTest(.init(
+            time: .now, network: diag.wifi.map { $0.networkName ?? "Wi-Fi" } ?? "Not Wi-Fi",
+            downloadMbps: diag.speed.downloadMbps, uploadMbps: diag.speed.uploadMbps,
+            latencyMs: diag.speed.latencyMs, jitterMs: diag.speed.jitterMs))
+        await loadTests()
     }
 
     // MARK: - Problem check

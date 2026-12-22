@@ -5,6 +5,7 @@ import NetPeekCore
 /// dashboard's Settings section so both stay in sync.
 struct SettingsForm: View {
     @Bindable var settings: Settings
+    var history: HistoryController?
     @Environment(UpdateController.self) private var updater: UpdateController?
 
     var body: some View {
@@ -45,6 +46,8 @@ struct SettingsForm: View {
                     }
                 }
             }
+
+            if let history { DataToolsSection(history: history) }
 
             Section {
                 Picker("History sampling", selection: $settings.historySamplingInterval) {
@@ -148,6 +151,16 @@ private struct DataPlanSection: View {
                     Text("Every week").tag(UsageLimit.Period.weekly)
                     Text("Every month").tag(UsageLimit.Period.monthly)
                 }
+                Picker("First alert at", selection: $settings.limitWarnPercent) {
+                    ForEach(Array(stride(from: 50, through: 95, by: 5)), id: \.self) { Text("\($0)%").tag($0) }
+                }
+                LabeledContent("Price (optional)") {
+                    HStack(spacing: 6) {
+                        TextField("Currency", text: $settings.planCurrency).frame(width: 36).labelsHidden()
+                        TextField("Price", value: $settings.planPrice, format: .number.precision(.fractionLength(0...2)))
+                            .multilineTextAlignment(.trailing).frame(width: 80).labelsHidden()
+                    }
+                }
                 if settings.limitPeriod == .monthly {
                     Picker("On day", selection: $settings.limitResetDay) {
                         ForEach(1...28, id: \.self) { Text("\($0)").tag($0) }
@@ -177,7 +190,7 @@ private struct DataPlanSection: View {
         } header: {
             Text("Data Plan")
         } footer: {
-            Text("You'll get a notification at 80% and at 100% of your limit in each period. Set limits for single apps from History → Top Apps.")
+            Text("You'll get a notification at your first alert level and at 100% of your limit in each period. Set limits for single apps from History → Top Apps.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

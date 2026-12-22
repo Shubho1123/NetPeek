@@ -16,6 +16,7 @@ struct NetPeekApp: App {
         let updater = UpdateController(settings: settings) { [weak model] in
             guard let model else { return true }
             return !model.isDropdownOpen && !model.isDashboardLive
+                && !model.boost.isBusy
         }
         updater.onQuitApp = { [weak model] bundleID in model?.appGuard.quit(bundleID: bundleID) }
         updater.start()
